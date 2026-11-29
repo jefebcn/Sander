@@ -25,7 +25,7 @@ import { FEATURE_COVER } from "./plan.mjs"
 import { fresh, used, NEEDS, NothingNew } from "./fresh.mjs"
 
 // Glow-up (Alex, 23/11/2026): glow.mjs redraws covers, inner slides and stories; since 26/11 every
-// post cover and every story has a fresh AI photo background (bgai.mjs). Inner slides stay drawn.
+// post cover and every story has a fresh AI photo background (bgai.mjs). Inner slides rotate layouts (glow.mjs, 29/11).
 const N = { ...N0, ...G }
 
 // require() also finds the machine-wide Playwright when the kit runs outside the repo.
@@ -219,6 +219,7 @@ async function renderSlot(slot, browser) {
   // Slots already past are not published (publish.mjs skips them): no paid photo for them.
   const past = slot.date && slot.time && Date.parse(`${slot.date}T${slot.time}:00+01:00`) < Date.now()
   PHOTO = existsSync(newPhoto) ? b64(newPhoto, "image/jpeg") : (past ? null : await aiPhoto(slot.id, slot.type === "story" ? "story" : "post")) ?? (slot.photo ? photoUrl(slot.photo) : null)
+  G.deck(slot.id, PHOTO, PHOTO ? "photo" : null) // inner slides: a new layout each swipe, never the cover's background
   const f = slot.feature ? FEATURES[slot.feature] : null
   const v = Math.floor(w / 6) // variant index: changes each time a feature comes back
 
