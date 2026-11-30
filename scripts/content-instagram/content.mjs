@@ -144,32 +144,56 @@ export function pick(list, week, salt = 0) {
 /** «Frasi da rete»: weekly (Thursday), numbered from week 1 = 19/11/2026. Sport first, flirt as a nuance. */
 export const FRASI_START = "2026-11-16"
 export const FRASI = [
+  // n. 1 e 2 già uscite: restano per lo storico.
   { d: ["Non cerco", "l'anima", "gemella."], h: ["Cerco chi copre", "la diagonale."], cap: "Le priorità, sulla sabbia, sono chiare." },
   { d: ["Mi hai fatto", "un ace."], h: ["E non ho", "nemmeno visto la palla."], cap: "Succede. Soprattutto al terzo set." },
-  { d: ["Io bagher,", "tu alzata."], h: ["Il resto", "lo decide la rete."], cap: "Ogni coppia di 2v2 parte così." },
+  // Più flirt (Alex, 30/11/2026): doppi sensi da beach volley, leggeri, mai promesse di appuntamenti.
+  { d: ["Ho chiamato", "«mia»."], h: ["Non parlavo", "della palla."], cap: "Certe chiamate in campo sono più chiare di altre." },
+  { d: ["Io alzo,", "tu schiacci."], h: ["Poi al bar", "offri tu."], cap: "La coppia giusta si divide i compiti. Anche dopo la partita." },
+  { d: ["Time out?"], h: ["No, resto", "a guardarti giocare."], cap: "Trenta secondi sono pochi. Lo sguardo dura di più." },
+  { d: ["Rivincita?"], h: ["Solo se poi", "ci prendiamo uno spritz."], cap: "Perdere ha i suoi vantaggi." },
+  { d: ["Con te anche", "il terzo set"], h: ["passa", "in un attimo."], cap: "Il tie-break più corto della storia." },
+  { d: ["Mi copri", "la diagonale?"], h: ["Al resto", "ci penso io."], cap: "Fiducia, sulla sabbia, si scrive così." },
+  { d: ["Sabbia", "ovunque."], h: ["E il pensiero", "fisso sei tu."], cap: "Il beach volley lascia il segno. Non solo sulla pelle." },
+  { d: ["Ultima", "e andiamo?"], h: ["Ultima partita,", "primo aperitivo."], cap: "Il tramonto lo decide il campo, non l'orologio." },
+  { d: ["Il muro", "lo fai bene."], h: ["Ma con me", "puoi abbassarlo."], cap: "Sulla sabbia si difende. Fuori, ogni tanto, no." },
+  { d: ["Fuori di", "un centimetro."], h: ["Come me", "quando sorridi."], cap: "Le palle sulla riga creano discussioni. I sorrisi no." },
   { d: ["Non dico", "«mia»"], h: ["a chiunque.", "Solo a te."], cap: "In campo una parola sola basta." },
-  { d: ["Sabbia nei", "capelli,"], h: ["punti", "in classifica."], cap: "La giornata giusta ha tutte e due le cose." },
   { d: ["Ti ho visto", "difendere."], h: ["Da lì", "ho capito tutto."], cap: "Un tuffo in difesa dice più di mille parole." },
   { d: ["Il primo", "appuntamento"], h: ["è un 2v2.", "Il secondo, la rivincita."], cap: "Sul campo ci si conosce in fretta." },
-  { d: ["Cambio campo", "ogni 7 punti."], h: ["Compagno,", "mai."], cap: "Alcune cose non si cambiano." },
-  { d: ["Non serve", "che parli."], h: ["Basta", "che copri la linea."], cap: "Il miglior compagno di beach parla con i piedi." },
-  { d: ["Tu chiami", "il punto,"], h: ["io chiamo", "la rivincita."], cap: "Una partita tira l'altra." },
-  { d: ["Palla corta", "al primo punto."], h: ["Ok,", "mi hai convinto."], cap: "Certe giocate non si dimenticano." },
-  { d: ["Ho perso", "il set."], h: ["Ma ho trovato", "un compagno."], cap: "Le sconfitte migliori finiscono così." },
-  { d: ["Il vento era", "contro di noi."], h: ["Il compagno", "no."], cap: "Le scuse finiscono, i compagni giusti restano." },
   { d: ["Ricezione", "perfetta."], h: ["Come la prima", "volta che hai scritto."], cap: "Precisi in campo, rapidi in chat." },
-  { d: ["Più di un", "match:"], h: ["un 2v2", "ogni sabato."], cap: "Le abitudini migliori nascono sulla sabbia." },
-  { d: ["Mi copri", "la diagonale?"], h: ["Io ti porto", "l'acqua al cambio campo."], cap: "Il patto di ogni coppia che funziona." },
   { d: ["Il mio tipo?"], h: ["Uno che arriva", "puntuale al campo."], cap: "Raro, ma esiste." },
-  { d: ["Tu muro,", "io difesa."], h: ["Insieme,", "un problema per tutti."], cap: "Le coppie migliori si dividono il campo." },
-  { d: ["Ultima", "e andiamo."], h: ["Disse nessuno,", "mai."], cap: "L'ultima non è mai l'ultima." },
   { d: ["Non ti ho", "scelto"], h: ["per il bagher.", "Anche."], cap: "Il bagher conta. Ma non solo." },
-  { d: ["Ace,", "match,"], h: ["e il tramonto", "dietro la rete."], cap: "La sequenza perfetta di un sabato." },
   { d: ["Sei la mia", "alzata"], h: ["preferita.", "Ora tocca a me."], cap: "Un'alzata così non si spreca." },
   { d: ["Per te", "batto anche"], h: ["controvento.", "Quasi."], cap: "Ci sono limiti anche all'amore per il beach." },
   { d: ["Ho cercato", "il quarto."], h: ["Ho trovato", "molto di più."], cap: "Il compagno giusto arriva quando meno te lo aspetti." },
-  { d: ["Due su", "sabbia:"], h: ["si parte", "dalla rete."], cap: "Ogni bella storia di beach inizia con un 2v2." },
   { d: ["Fuori?"], h: ["Per te", "era dentro."], cap: "In campo si è sempre un po' di parte." },
+]
+
+/** «Lo sapevi?» (Alex, 30/11/2026): verified beach-volley facts for the poster look. big = marker word/number, line = brush line. */
+export const CURIOSITA = [
+  { big: "16 × 8", line: "metri: tutto qui", text: "Il campo da beach è più piccolo di quello indoor (18 × 9). In due copri tutto: per questo conta così tanto con chi giochi." },
+  { big: "40 cm", line: "di sabbia, minimo", text: "Per le regole internazionali la sabbia del campo deve essere profonda almeno 40 centimetri. Ecco perché saltare costa così tanto." },
+  { big: "1996", line: "il debutto ai Giochi", text: "Il beach volley entra alle Olimpiadi ad Atlanta 1996, dopo l'esibizione di Barcellona 1992. Da allora non è più uscito." },
+  { big: "21", line: "punti a set, il terzo a 15", text: "Si gioca al meglio dei tre set: i primi due a 21, il tie-break a 15, sempre con due punti di vantaggio." },
+  { big: "7", line: "punti e si cambia campo", text: "Ogni 7 punti giocati le coppie cambiano lato, nel terzo set ogni 5: così vento e sole toccano a tutti." },
+  { big: "2,43", line: "metri: la rete maschile", text: "La rete è alta 2,43 m per gli uomini e 2,24 m per le donne: le stesse altezze dell'indoor, ma si salta dalla sabbia." },
+  { big: "Dietro", line: "la schiena", text: "I segnali con le dita dietro la schiena dicono al compagno che muro farai: linea o diagonale. Ognuno ha il suo codice." },
+  { big: "3", line: "tocchi, muro compreso", text: "Nel beach il tocco a muro conta come primo dei tre tocchi. In sala no: è una delle differenze che sorprendono di più." },
+  { big: "Mano aperta?", line: "vietata", text: "Il pallonetto a mano aperta non è ammesso: si usa la nocca (pokey) o le dita tese e unite (cobra)." },
+  { big: "Santa Monica", line: "anni '20", text: "Il beach volley nasce sulle spiagge della California, a Santa Monica, negli anni '20. Il 2v2 arriva qualche decennio dopo." },
+  { big: "30''", line: "un time out per set", text: "Ogni coppia ha un time out da 30 secondi per set. Poco per una strategia, abbastanza per un sorso d'acqua." },
+  { big: "Rio 2016", line: "argento azzurro", text: "Ai Giochi di Rio 2016 l'Italia vince l'argento nel beach volley maschile: una delle medaglie più belle della nostra sabbia." },
+]
+
+/** «Modalità Scopri» posters: sport first, a romantic shade at most. Scopri is 18+. */
+export const SCOPRI_POSTER = [
+  { kicker: "modalità Scopri", title: ["Trova il tuo", "compagno", "di 2v2"], foot: ["Trova il tuo livello,", "trova la tua coppia."] },
+  { kicker: "su Scopri", title: ["Cerchi", "il quarto?"], foot: ["Uno alla volta,", "quello giusto."] },
+  { kicker: "modalità Scopri", title: ["Stesso livello,", "stessa sabbia."], foot: ["Il resto", "lo vedi in campo."] },
+  { kicker: "modalità Scopri", title: ["Un like", "a una risposta."], foot: ["Poi match, chat", "e si gioca."] },
+  { kicker: "su Scopri", title: ["Chi copre", "la tua diagonale?"], foot: ["Vicino a te,", "al tuo livello."] },
+  { kicker: "su Scopri", title: ["Match in campo", "e fuori."], foot: ["Prima la partita,", "poi si vede."] },
 ]
 
 /** Hook on a photo (Friday, «manca uno»). */

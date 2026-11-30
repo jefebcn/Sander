@@ -13,7 +13,7 @@
  * Posts are 1080×1350; story* functions are 1080×1920 with nothing important above
  * 270 px or below 380 px.
  */
-import { readFileSync } from "fs"
+import { readFileSync, writeFileSync, mkdirSync } from "fs"
 import { join, dirname } from "path"
 import { fileURLToPath } from "url"
 import { frase as frase0, chat as chat0 } from "./formats.mjs"
@@ -115,6 +115,7 @@ ${header(eyebrow, "Beach volley")}
 <div data-fit="400" style="position:absolute;left:52px;right:52px;top:150px" class="lift">${lines(d, "D", 200)}</div>
 <div data-fit="150" style="position:absolute;left:60px;right:60px;top:590px" class="lift">${lines(h, "H", 92, "transform:rotate(-3deg);transform-origin:left")}</div>
 ${tag()}<div class="meta" style="position:absolute;right:60px;bottom:58px">Swipe →</div>`)
+  DECK.bgs.push("lime")
   return post(`<div class="meta" style="position:absolute;left:60px;right:60px;top:64px;color:${INK}">${esc(eyebrow)}</div>
 <div data-fit="700" style="position:absolute;left:52px;right:52px;top:220px">${lines(d, "D", 230, `color:${INK}`)}</div>
 <div data-fit="200" style="position:absolute;left:60px;right:60px;top:960px">${lines(h, "H", 92, "transform:rotate(-3deg);transform-origin:left")}</div>
@@ -156,18 +157,9 @@ ${header(date, "Notifiche")}
 ${tag()}`)
 }
 
-/** E — the app in the hand, at dusk on the sand. */
-export function appSlide({ eyebrow, d, h, img, bullets }) {
-  return post(`<div class="sand"></div>
-<div class="meta" style="position:absolute;left:60px;top:64px;color:${L}">${esc(eyebrow)}</div>
-<div data-fit="260" style="position:absolute;left:60px;width:520px;top:120px">${lines([d], "D", 120)}${lines([h], "H", 104)}</div>
-${phone(img, { left: 560, top: 250, width: 470 })}
-<div style="position:absolute;left:60px;width:470px;top:480px">${bullets.map((b, i) => `<div class="H" style="font-size:44px;white-space:normal;line-height:1.08;margin-bottom:38px;transform:rotate(${i % 2 ? 2 : -3}deg)">${esc(b)} →</div>`).join("")}</div>
-${tag()}`)
-}
-
 /** A — rows on the scoreboard. */
 export function listSlide({ eyebrow, d, h, rows: list, note, img }) {
+  if (!img) DECK.bgs.push("dark")
   return post(`${bgOr(img, `<div class="grid"></div>`)}
 ${header(eyebrow, "")}
 <div data-fit="220" style="position:absolute;left:60px;right:60px;top:140px">${lines([d], "D", 130)}${h ? lines([h], "H", 90) : ""}</div>
@@ -206,6 +198,7 @@ ${tag()}<div class="meta" style="position:absolute;right:60px;bottom:58px">Salva
  */
 export function chat({ group, msgs, sticker, d, card, img, faceList = ["marco-1", "sara-1", "luca-1", "giorgia-1"] }) {
   if (!img) return chat0({ group, msgs, sticker, d, card, faceList, sub: "", seen: "" })
+  DECK.bgs.push("paper")
   const RED = "#ff4d5e"
   const first = msgs.find((m) => m[2])?.[1] ?? ""
   const last = [...msgs].reverse().find((m) => m[2])?.[1] ?? ""
@@ -238,6 +231,126 @@ export function chat({ group, msgs, sticker, d, card, img, faceList = ["marco-1"
 </div>
 ${tag(undefined, true)}<div class="meta" style="position:absolute;right:60px;bottom:58px;color:${INK}">Swipe →</div>`, "#e9dec5", true)
 }
+
+// ─── Inner slides: a different look every swipe (Alex, 29/11/2026) ──────────
+// «I caroselli sono troppo uno uguale all'altro, anche quando scorri.» The app slide and the
+// closing slide each have several layouts. Inside one carousel no two slides share a background
+// family (photo, paper, lime, dark, sand, duotone…); across posts the least recently used
+// layout wins (work/layouts-used.json), so the same layout does not come back for a while.
+const LOG = join(KIT, "work", "layouts-used.json")
+let DECK = { id: "", bgs: [], photo: null }
+/** Called by render.mjs at the start of each slot: the cover's AI photo and its background family. */
+export function deck(id, photo, coverBg) { DECK = { id, bgs: coverBg ? [coverBg] : [], photo } }
+const readLog = () => { try { return JSON.parse(readFileSync(LOG, "utf8")) } catch { return [] } }
+function choose(kind, layouts) {
+  const log = readLog()
+  const ok = layouts.filter((l) => (!l.photo || DECK.photo) && !DECK.bgs.includes(l.bg))
+  const pool = ok.length ? ok : layouts.filter((l) => !l.photo || DECK.photo)
+  const age = (l) => { const i = log.lastIndexOf(`${kind}:${l.name}`); return i < 0 ? -1 : i }
+  const best = Math.min(...pool.map(age))
+  const ties = pool.filter((l) => age(l) === best)
+  const pickd = pickBy(ties, `${DECK.id}|${kind}`)
+  DECK.bgs.push(pickd.bg)
+  try { mkdirSync(dirname(LOG), { recursive: true }); writeFileSync(LOG, JSON.stringify([...log, `${kind}:${pickd.name}`].slice(-60))) } catch { /* log is a nicety */ }
+  return pickd
+}
+/** The cover photo again, but a different detail of it, grey with a lime cast: continuity without repeating. */
+const duo = (src, key) => {
+  const [x, y] = pickBy([[15, 70], [85, 65], [50, 85], [20, 30], [80, 25]], key)
+  return `<div class="photo" style="background-image:url(${src});background-size:240%;background-position:${x}% ${y}%;filter:grayscale(1) contrast(1.15) brightness(.62)"></div><div style="position:absolute;inset:0;background:${L};mix-blend-mode:multiply;opacity:.5"></div><div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,11,11,.7),rgba(11,11,11,.25) 45%,rgba(11,11,11,.85))"></div>`
+}
+const PAPER = `<div style="position:absolute;inset:0;background:radial-gradient(120% 90% at 30% 20%,#f4ecda 0%,#e9dec5 60%,#ddd0b2 100%)"></div>`
+const tape = (pos, rot) => `<div style="position:absolute;${pos};width:170px;height:46px;background:rgba(198,247,54,.82);transform:rotate(${rot}deg)"></div>`
+const shot = (src, { left, top, width, rotate = 0, radius = 40, border = L }) => `<div style="position:absolute;left:${left}px;top:${top}px;width:${width}px;height:${Math.round(width * 1.9)}px;border-radius:${radius}px;border:6px solid ${border};background:url(${src}) top/cover;transform:rotate(${rotate}deg);box-shadow:0 30px 80px rgba(0,0,0,.55)"></div>`
+const stores = (ink = false) => `<div style="font-size:23px;font-weight:800;letter-spacing:.16em;color:${ink ? INK : "#fff"}">APP STORE · GOOGLE PLAY</div><div style="font-size:23px;font-weight:800;letter-spacing:.16em;margin-top:6px;color:${ink ? INK : "#fff"}">GRATIS · LINK IN BIO</div>`
+
+const APP = [
+  { name: "sabbia", bg: "sand", draw: ({ eyebrow, d, h, img, bullets }) => post(`<div class="sand"></div>
+<div class="meta" style="position:absolute;left:60px;top:64px;color:${L}">${esc(eyebrow)}</div>
+<div data-fit="260" style="position:absolute;left:60px;width:520px;top:120px">${lines([d], "D", 120)}${lines([h], "H", 104)}</div>
+${phone(img, { left: 560, top: 250, width: 470 })}
+<div style="position:absolute;left:60px;width:470px;top:480px">${bullets.map((b, i) => `<div class="H" style="font-size:44px;white-space:normal;line-height:1.08;margin-bottom:38px;transform:rotate(${i % 2 ? 2 : -3}deg)">${esc(b)} →</div>`).join("")}</div>
+${tag()}`) },
+  { name: "passi", bg: "dark", draw: ({ eyebrow, d, h, img, bullets }) => post(`<div class="grid"></div>
+${header(eyebrow, "In 3 passi")}
+<div data-fit="230" style="position:absolute;left:60px;width:600px;top:140px">${lines([d], "D", 140)}${lines([h], "H", 100, "transform:rotate(-3deg);transform-origin:left")}</div>
+${phone(img, { left: 690, top: 330, width: 460, rotate: -7 })}
+<div style="position:absolute;left:60px;width:600px;top:450px">${bullets.map((b, i) => `<div style="display:flex;gap:26px;align-items:flex-start;margin-bottom:46px"><div class="D" style="font-size:120px;color:${L};width:150px;flex:none">0${i + 1}</div><div style="font-size:40px;font-weight:800;line-height:1.18;padding-top:10px">${esc(b)}</div></div>`).join("")}</div>
+${tag()}`) },
+  { name: "bacheca", bg: "paper", draw: ({ eyebrow, d, h, img, bullets }) => post(`${PAPER}
+<div class="meta" style="position:absolute;left:60px;top:60px;color:${INK};opacity:.7">${esc(eyebrow)}</div>
+<div data-fit="250" style="position:absolute;left:56px;width:560px;top:118px">${lines([d], "D", 130, `color:${INK}`)}<div class="D" style="font-size:130px;color:${INK};margin-top:12px"><span style="background:${L};padding:0 .08em">${esc(h)}</span></div></div>
+<div style="position:absolute;left:600px;top:150px;width:430px;height:900px;background:#fbfaf6;padding:20px;box-shadow:0 26px 50px rgba(60,40,10,.35);transform:rotate(5deg)"><div style="width:100%;height:100%;background:url(${img}) top/cover;border-radius:18px"></div>${tape("left:-40px;top:-16px", -26)}${tape("right:-40px;bottom:30px", -24)}</div>
+<div style="position:absolute;left:60px;width:500px;top:470px">${bullets.map((b, i) => `<div style="background:${i % 2 ? L : "#fffdf7"};color:${INK};font-weight:800;font-size:33px;line-height:1.22;padding:22px 26px;border-radius:6px;box-shadow:0 10px 24px rgba(60,40,10,.22);margin-bottom:28px;transform:rotate(${[-3, 2.5, -2][i % 3]}deg)">${esc(b)}</div>`).join("")}</div>
+${tag(undefined, true)}`, "#e9dec5", true) },
+  { name: "taglio", bg: "lime", draw: ({ eyebrow, d, h, img, bullets }) => post(`<div style="position:absolute;left:0;right:0;top:0;height:560px;background:${L}"></div><div style="position:absolute;left:0;right:0;top:560px;bottom:0;background:${INK}"></div>
+<div class="meta" style="position:absolute;left:60px;top:64px;color:${INK}">${esc(eyebrow)}</div>
+<div data-fit="330" style="position:absolute;left:56px;width:560px;top:130px">${lines([d], "D", 150, `color:${INK}`)}${lines([h], "H", 120, `color:${INK};transform:rotate(-3deg);transform-origin:left`)}</div>
+<div class="phone" style="left:610px;top:120px;width:420px;height:1300px;transform:none"><div style="background-image:url(${img})"></div></div>
+<div style="position:absolute;left:60px;width:500px;top:640px">${bullets.map((b) => `<div style="display:flex;gap:20px;margin-bottom:40px"><div style="flex:none;width:52px;height:52px;border-radius:50%;background:${L};color:${INK};font-weight:900;font-size:32px;display:flex;align-items:center;justify-content:center">✓</div><div style="font-size:37px;font-weight:700;line-height:1.2">${esc(b)}</div></div>`).join("")}</div>
+${tag()}`) },
+  { name: "dettaglio", bg: "duo", photo: true, draw: ({ eyebrow, d, h, img, bullets }) => post(`${duo(DECK.photo, `${DECK.id}|app`)}
+${header(eyebrow, "Su SANDER")}
+<div data-fit="240" style="position:absolute;left:60px;right:60px;top:140px" class="lift">${lines([d], "D", 150)}${lines([h], "H", 110, "transform:rotate(-3deg);transform-origin:left")}</div>
+${shot(img, { left: 620, top: 430, width: 400, rotate: 4 })}
+<div class="panel" style="position:absolute;left:60px;width:520px;top:520px;padding:14px 30px">${bullets.map((b) => `<div class="row" style="font-size:34px;font-weight:800;line-height:1.2"><span style="color:${L};font-size:44px">→</span>${esc(b)}</div>`).join("")}</div>
+${tag()}`) },
+  { name: "rivista", bg: "black", draw: ({ eyebrow, d, h, img, bullets }) => post(`<div style="position:absolute;inset:0;background:#000"></div>
+<div class="W" style="position:absolute;left:-20px;bottom:-70px;font-size:330px;color:transparent;-webkit-text-stroke:3px ${L};opacity:.35">${esc(d)}</div>
+${phone(img, { left: 70, top: 200, width: 420, rotate: -6 })}
+<div class="meta" style="position:absolute;right:60px;top:64px;color:${L};text-align:right">${esc(eyebrow)}</div>
+<div data-fit="250" style="position:absolute;left:560px;right:56px;top:150px;text-align:right">${lines([d], "D", 120)}${lines([h], "H", 100)}</div>
+<div style="position:absolute;left:560px;right:60px;top:500px;text-align:right">${bullets.map((b) => `<div style="font-size:36px;font-weight:700;line-height:1.22;margin-bottom:22px">${esc(b)}</div><div style="height:4px;width:80px;background:${L};margin:0 0 30px auto"></div>`).join("")}</div>
+${tag("right:60px;bottom:48px")}`) },
+]
+
+const CTA = [
+  { name: "lime", bg: "lime", draw: ({ d, h, img }) => post(`<div style="position:absolute;inset:0;background:radial-gradient(120% 80% at 50% 40%,#d4ff3a,${L} 55%,#b4e52a)"></div>
+${phone(img, { left: 610, top: 170, width: 400, rotate: 4 })}
+<div style="position:absolute;top:230px;left:60px;width:520px;color:${INK}">
+  <div data-fit="300">${lines(d, "D", 116, `color:${INK}`)}${lines(h, "H", 110, `color:${INK};margin-top:4px`)}</div>
+  <img src="${ICON}" style="width:120px;height:120px;border-radius:28px;display:block;margin:56px 0 18px">
+  <div class="H" style="font-size:66px;color:${INK}">Scarica l'app</div>${stores(true)}
+</div>`, L, true) },
+  { name: "icona", bg: "dark", draw: ({ d, h }) => post(`<div style="position:absolute;inset:0;background:radial-gradient(60% 45% at 50% 52%,rgba(198,247,54,.32),${INK} 70%)"></div><div class="grid" style="opacity:.5"></div>
+<div data-fit="300" style="position:absolute;left:60px;right:60px;top:110px;text-align:center">${lines(d, "D", 130)}${lines(h, "H", 110)}</div>
+<img src="${ICON}" style="position:absolute;left:50%;top:470px;width:300px;height:300px;margin-left:-150px;border-radius:70px;box-shadow:0 0 0 14px rgba(198,247,54,.25),0 0 120px rgba(198,247,54,.6)">
+<div class="H" style="position:absolute;left:0;right:0;top:850px;text-align:center;font-size:76px">Scarica l'app</div>
+<div style="position:absolute;left:0;right:0;top:960px;display:flex;justify-content:center;gap:18px"><span class="pill">App Store</span><span class="pill">Google Play</span></div>
+<div class="meta" style="position:absolute;left:0;right:0;top:1080px;text-align:center;color:rgba(255,255,255,.7)">Gratis · Link in bio</div>
+${tag()}`) },
+  { name: "biglietto", bg: "paper", draw: ({ d, h }) => post(`${PAPER}
+<div style="position:absolute;left:70px;right:70px;top:300px;height:640px;transform:rotate(-4deg);display:flex;filter:drop-shadow(0 26px 40px rgba(60,40,10,.35))">
+  <div style="flex:1;background:${INK};border-radius:30px 0 0 30px;padding:46px 44px;position:relative">
+    <div class="meta" style="color:${L}">Biglietto · Beach volley 2v2</div>
+    <div data-fit="330" style="margin-top:30px">${lines(d, "D", 120)}${lines(h, "H", 104, `color:${L}`)}</div>
+    <div style="position:absolute;left:44px;bottom:40px;display:flex;align-items:center;gap:16px"><img src="${ICON}" style="width:72px;height:72px;border-radius:18px"><div class="meta" style="font-size:20px">SANDER · App Store · Google Play</div></div>
+  </div>
+  <div style="width:250px;background:${L};border-radius:0 30px 30px 0;border-left:8px dashed ${INK};display:flex;flex-direction:column;align-items:center;justify-content:center;color:${INK};text-align:center">
+    <div class="meta" style="font-size:20px">Ingresso</div><div class="D" style="font-size:96px;color:${INK};margin:10px 0">GRATIS</div><div class="H" style="font-size:44px;color:${INK}">link in bio</div>
+  </div>
+</div>
+<div class="H" style="position:absolute;left:80px;top:1040px;font-size:60px;color:${INK};transform:rotate(-3deg)">tienilo per sabato →</div>
+${tag(undefined, true)}`, "#e9dec5", true) },
+  { name: "adesivo", bg: "duo", photo: true, draw: ({ d, h }) => post(`${duo(DECK.photo, `${DECK.id}|cta`)}
+<div style="position:absolute;right:70px;top:120px;width:360px;height:360px;border-radius:50%;background:${L};color:${INK};display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(12deg);box-shadow:0 20px 50px rgba(0,0,0,.45)"><div class="D" style="font-size:84px;color:${INK}">LINK</div><div class="D" style="font-size:84px;color:${INK}">IN BIO</div><div class="meta" style="font-size:18px;margin-top:10px">App gratis</div></div>
+<div data-fit="420" style="position:absolute;left:60px;right:60px;top:640px" class="lift">${lines(d, "D", 150)}${lines(h, "H", 120, "transform:rotate(-3deg);transform-origin:left")}</div>
+<div style="position:absolute;left:60px;top:1110px">${stores()}</div>
+${tag("right:60px;bottom:48px")}`) },
+  { name: "sale", bg: "sand", draw: ({ d, h, img }) => post(`<div class="sand"></div>
+<div data-fit="300" style="position:absolute;left:60px;right:60px;top:90px;text-align:center">${lines(d, "D", 130)}${lines(h, "H", 110)}</div>
+<div class="phone" style="left:300px;top:460px;width:480px;height:1100px;transform:none"><div style="background-image:url(${img})"></div></div>
+<div style="position:absolute;left:0;right:0;top:1130px;text-align:center"><span class="pill" style="box-shadow:0 18px 40px rgba(0,0,0,.5)">Scarica gratis · link in bio</span></div>`) },
+  { name: "manifesto", bg: "black", draw: ({ d, h }) => post(`<div style="position:absolute;inset:0;background:#000"></div>
+<div data-fit="760" style="position:absolute;left:50px;right:50px;top:110px">${[...arr(d), ...arr(h)].map((t, i) => `<div class="D" style="font-size:190px;color:${i % 2 ? L : "#fff"}">${esc(t)}</div>`).join("")}</div>
+<div style="position:absolute;left:60px;right:60px;top:960px;height:4px;background:${L}"></div>
+<div style="position:absolute;left:60px;top:1010px;display:flex;align-items:center;gap:22px"><img src="${ICON}" style="width:96px;height:96px;border-radius:22px"><div><div class="H" style="font-size:56px">Scarica l'app</div>${stores()}</div></div>`) },
+]
+
+/** The app, a different layout every time (bullets beside a screen). */
+export function appSlide(p) { return choose("app", APP).draw(p) }
+/** Closing slide: app store, gratis, link in bio — a different layout every time. */
+export function ctaSlide(p) { return choose("cta", CTA).draw(p) }
 
 // ─── Stories (1080×1920) ─────────────────────────────────────────────────────
 

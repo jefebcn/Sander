@@ -80,6 +80,7 @@ const mutation = useMutation({
 
 ## Social content
 - Instagram stories: start from `scripts/content-storie/` (approved style, generator, backgrounds, rules in its README)
+- IG posts: poster look (`scripts/content-instagram/poster.mjs`, running-club posters, colour tones rotate, not only B/W); Frasi da rete flirtier (Alex, 30/11/2026)
 - Generated photos: barefoot players, no logos or text on clothes; beer ok, now and then even as the protagonist, never in every post (Alex, 26/11/2026). Backgrounds: Vercel AI Gateway (key = network secret on ai-gateway.vercel.sh); Canva quota is tiny
 - Positioning: sport first, with a romantic side as a nuance only ("match in campo e fuori", "il primo appuntamento è un 2v2"); never promise dates or love. Ads stay sport-framed (no dating claims). Scopri is 18+ only.
 - Never repeat a post, a story text or a background photo (Alex, 23/11/2026): every background photo is used once, ever, across Instagram and TikTok. The IG kit checks Buffer history (`scripts/content-instagram/fresh.mjs`) and `photos.json`; with no new photo a slot uses a photo-free design.
