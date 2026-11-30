@@ -17,9 +17,10 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "fs"
 import { join, dirname } from "path"
 import { fileURLToPath } from "url"
 import { createRequire } from "module"
-import { FEATURES, TONIGHT, HASHTAGS, pick, FRASI, FRASI_START, GANCI, CHATS, CITAZIONI, GIOCHI, GIOCO_FACES, NOTIFICHE, FLAGS, CARTE, GLOSSARIO } from "./content.mjs"
+import { FEATURES, TONIGHT, HASHTAGS, pick, FRASI, FRASI_START, GANCI, CHATS, CITAZIONI, GIOCHI, GIOCO_FACES, NOTIFICHE, FLAGS, CARTE, GLOSSARIO, CURIOSITA, SCOPRI_POSTER } from "./content.mjs"
 import * as N0 from "./formats.mjs"
 import * as G from "./glow.mjs"
+import * as PO from "./poster.mjs"
 import { aiPhoto } from "./bgai.mjs"
 import { FEATURE_COVER } from "./plan.mjs"
 import { fresh, used, NEEDS, NothingNew } from "./fresh.mjs"
@@ -171,6 +172,11 @@ function varied(events, n) {
   return [...first, ...events.filter((e) => !first.includes(e))].slice(0, n).sort((a, b) => a.startDate.localeCompare(b.startDate))
 }
 
+/** «Sab 5 – Dom 6<br>dicembre», or «Sab 31 gen – Dom 1 feb» across two months. */
+const weekendDates = ([sat, sun]) => {
+  const [d1, m1] = dayLabel(sat, false).split(" "), [d2, m2] = dayLabel(sun, false).split(" ")
+  return m1 === m2 ? `Sab ${d1} – Dom ${d2}<br>${m2}` : `Sab ${d1} ${m1.slice(0, 3)} –<br>Dom ${d2} ${m2.slice(0, 3)}`
+}
 const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1)
 
 function caption(lines) {
@@ -190,7 +196,11 @@ const FP = {
   FRASI: (f) => [...f.d, ...f.h].join(" "),
   line: (t) => (Array.isArray(t) ? t.join(" ") : t),
   GLOSSARIO: (g) => `Glossario da spiaggia: ${g.word}`,
+  CURIOSITA: (c) => `Lo sapevi? ${c.big} ${c.line}`,
+  SCOPRI_POSTER: (c) => c.title.join(" "),
 }
+/** Closing poster titles, rotated by week. */
+const CTA_TITLES = [["Ci vediamo", "in campo."], ["Il quarto", "c'è."], ["Prima il 2v2,", "poi lo spritz."], ["La sabbia", "ti aspetta."], ["Scegli bene", "con chi giochi."], ["Gioca,", "poi si vede."]]
 let KEY = "" // what a story showed: saved as its Buffer text, so it is never repeated
 
 /** A fun cover (+ the app slide that follows it), the first variant not used yet. */
@@ -219,11 +229,44 @@ async function renderSlot(slot, browser) {
   // Slots already past are not published (publish.mjs skips them): no paid photo for them.
   const past = slot.date && slot.time && Date.parse(`${slot.date}T${slot.time}:00+01:00`) < Date.now()
   PHOTO = existsSync(newPhoto) ? b64(newPhoto, "image/jpeg") : (past ? null : await aiPhoto(slot.id, slot.type === "story" ? "story" : "post")) ?? (slot.photo ? photoUrl(slot.photo) : null)
+  // Poster photo tone: warm, teal, natural or black and white, never the same on two posts in a row.
+  PO.tone(PO.TONE_NAMES[(w * 5 + ({ lun: 0, mer: 1, gio: 2, ven: 3, dom: 4 }[slot.day] ?? 0)) % PO.TONE_NAMES.length])
   G.deck(slot.id, PHOTO, PHOTO ? "photo" : null) // inner slides: a new layout each swipe, never the cover's background
   const f = slot.feature ? FEATURES[slot.feature] : null
   const v = Math.floor(w / 6) // variant index: changes each time a feature comes back
 
   switch (slot.kind) {
+    // ─── Poster look (Alex, 30/11/2026): the four post formats ───────────────
+    case "scopri-poster": {
+      // Wednesday: modalità Scopri.
+      const c = fresh("SCOPRI_POSTER", SCOPRI_POSTER, w, FP.SCOPRI_POSTER)
+      return {
+        frames: [
+          PO.scopri({ ...c, img: PHOTO, info: ["Su Sander, gratis", "Un giocatore alla volta.", "Like su una foto o una risposta,", "match, chat e in campo."] }),
+          PO.infoPoster({ kicker: "Come funziona Scopri", title: ["In tre mosse"], items: ["Crea il profilo con ruolo, livello e comuni", "Like su una foto o su una risposta", "Match, chat e fissate la partita"], note: "Scopri è per maggiorenni.", img: PHOTO }),
+          PO.ctaPoster({ title: pick(CTA_TITLES, w), img: PHOTO }),
+        ],
+        caption: caption([`${c.title.join(" ")} 🏐`, `${c.foot.join(" ")} Su Scopri vedi un giocatore alla volta, al tuo livello e vicino a te: like su una foto o su una risposta, match, chat e fissate la partita.`, "Swipe per vedere come funziona. App gratis, link in bio.", HASHTAGS]),
+      }
+    }
+    case "curiosita": {
+      // Friday (and Monday without tournaments): «Lo sapevi?».
+      const c = fresh("CURIOSITA", CURIOSITA, w, FP.CURIOSITA)
+      const n = c.n ?? CURIOSITA.indexOf(c) + 1
+      return {
+        frames: [PO.curiosita({ ...c, n, img: PHOTO }), PO.ctaPoster({ title: pick(CTA_TITLES, w + 1), img: PHOTO })],
+        caption: caption([`${FP.CURIOSITA(c)} 🏐`, c.text, "Salvalo per la prossima partita. La partita la trovi su SANDER: link in bio.", HASHTAGS]),
+      }
+    }
+    case "glossario-poster": {
+      // Sunday: a word of the beach, in the poster look.
+      const g = fresh("GLOSSARIO", GLOSSARIO, 0, FP.GLOSSARIO)
+      const n = g.n ?? GLOSSARIO.indexOf(g) + 1
+      return {
+        frames: [PO.curiosita({ n, label: "Glossario", kicker: "Si dice così", big: g.word, line: g.sound.split(" · ")[1] ?? "", text: `${g.def} «${g.use}»`, img: PHOTO }), PO.ctaPoster({ title: pick(CTA_TITLES, w + 2), img: PHOTO })],
+        caption: caption([`${FP.GLOSSARIO(g)} 🏐`, g.def, `Si usa così: «${g.use}»`, "Salvalo per la prossima partita. Link in bio.", HASHTAGS]),
+      }
+    }
     case "feature": {
       // Wednesday: the beach joke first, then the feature, then the app.
       const cover = FEATURE_COVER[slot.feature] ?? "flag"
@@ -248,20 +291,19 @@ async function renderSlot(slot, browser) {
       const n = Math.max(1, Math.floor((Date.parse(`${slot.date}T12:00:00Z`) - Date.parse(`${FRASI_START}T12:00:00Z`)) / (7 * 86_400_000)) + 1)
       const fr = fresh("FRASI", FRASI, n - 1, FP.FRASI)
       return {
-        frames: [N.frase({ img: PHOTO, n, d: fr.d, h: fr.h }), N.ctaSlide({ d: ["Il compagno"], h: ["giusto è qui."], img: screen("scopri") })],
+        frames: [PO.frase({ img: PHOTO, n, d: fr.d, h: fr.h }), PO.ctaPoster({ title: ["Il compagno", "giusto è qui."], img: PHOTO })],
         caption: caption([`Frasi da rete n. ${n} 🏐`, `«${[...fr.d, ...fr.h].join(" ")}»`, `${fr.cap} Ogni giovedì una nuova frase: salvala.`, "Il compagno di beach giusto lo trovi su SANDER. Link in bio.", HASHTAGS]),
       }
     }
     case "fipav-weekend": {
       const inApp = slot.fipavInApp !== false
-      const fipavImg = inApp ? await liveShot(browser, "/tournaments/fipav", "fipav") : screen("scopri")
       const cities = [...new Set(slot.allCities ?? slot.events.map((e) => e.city))]
       const days = `${dayLabel(slot.weekend[0], false).split(" ")[0]}–${dayLabel(slot.weekend[1], false)}`
       return {
         frames: [
-          N.fipavNumero({ img: PHOTO, label: `Questo weekend · ${days} · Tutta Italia`, count: slot.total, days: "2 giorni", cities: cities.slice(0, 8), more: Math.max(0, cities.length - 8) }),
-          N.listSlide({ eyebrow: "Tornei FIPAV di beach volley", d: "Questo weekend", rows: varied(slot.events, 6).map(fipavRow), note: slot.total > 6 ? `E altri ${slot.total - 6} in tutta Italia. Fonte: FIPAV.` : "Fonte: FIPAV." }),
-          inApp ? N.ctaSlide({ d: ["Tutti i tornei"], h: ["FIPAV su SANDER"], img: fipavImg }) : N.ctaSlide({ d: ["Il compagno"], h: ["per il torneo"], img: screen("scopri") }),
+          PO.fipav({ img: PHOTO, count: slot.total, dates: weekendDates(slot.weekend), cities: cities, more: Math.max(0, cities.length - 5) }),
+          PO.infoPoster({ kicker: "Tornei FIPAV di beach volley", title: ["Questo weekend"], items: varied(slot.events, 5).map((e) => { const r = fipavRow(e); return `${r.badge} ${r.badgeSub ?? ""} · ${e.city} · ${r.title}` }), note: slot.total > 5 ? `E altri ${slot.total - 5} in tutta Italia. Fonte: FIPAV.` : "Fonte: FIPAV.", img: PHOTO }),
+          PO.ctaPoster({ title: inApp ? ["Tutti i tornei", "su Sander."] : ["Il compagno", "per il torneo."], img: PHOTO }),
         ],
         caption: inApp
           ? caption([`${slot.total} tornei FIPAV di beach volley questo weekend 🏐`, `${cap1(dayLabel(slot.weekend[0]).split(" ").slice(0, 2).join(" "))} e ${dayLabel(slot.weekend[1])}, da ${cities[0]} a ${cities[cities.length - 1]}, in tutta Italia. Date, località, categorie e scadenze li trovi su SANDER, in Gioca → Tornei → Calendario FIPAV.`, "Il compagno per il prossimo torneo lo trovi su SANDER, al tuo livello. Link in bio.", "Fonte: calendari ufficiali FIPAV.", HASHTAGS])

@@ -7,16 +7,16 @@
  * Wednesday evening). The date is the Monday of the week being planned.
  *
  * Calendar (Europe/Rome):
- *   Mon  POST  FIPAV weekend → else next SANDER tournament → else feature
+ * Posts use the «poster» look since 30/11/2026 (poster.mjs): Scopri, Curiosità, FIPAV, Frasi.
+ *   Mon  POST  FIPAV weekend → else next SANDER tournament → else a curiosità
  *   Tue  STORY tutorial of a feature, 3 frames
- *   Wed  POST  feature of the week (never the same two weeks in a row)
+ *   Wed  POST  «Modalità Scopri» poster
  *   Thu  STORY this weekend: FIPAV → SANDER tournaments → open matches → feature
  *   Thu  POST  «Frasi da rete», the weekly appointment (numbered, see content.mjs)
- *   Fri  POST  "Manca uno": hook on a photo or the group chat → solution (+ open matches)
+ *   Fri  POST  «Lo sapevi?», a verified beach-volley curiosità
  *   Fri  STORY "Chi gioca stasera?" with the create-match screen
  *   Sat  STORY optional: tournament this weekend, else a feature tip
- *   Sun  POST  second feature (even weeks) or a fun format (odd weeks: citazione,
- *              gioco, notifiche, carta, flag — never Wednesday's)
+ *   Sun  POST  glossario da spiaggia (odd weeks) or another curiosità (even weeks)
  *   Sun  STORY countdown to the next tournament (SANDER, else FIPAV) → else feature
  * Posts on Mon/Wed/Thu/Fri/Sun: never more than one day without a post.
  */
@@ -82,10 +82,10 @@ export function plan(data, run, monday) {
     else {
       const next = sanderSoon(d(0), d(13))[0]
       if (next) slots.push(slot(0, "lun", "18:30", "post", "sander-tournament", { tournament: next }))
-      else slots.push(slot(0, "lun", "18:30", "post", "feature", { feature: F(4) }))
+      else slots.push(slot(0, "lun", "18:30", "post", "curiosita"))
     }
     slots.push(slot(1, "mar", "19:00", "story", "tutorial", { feature: F(2) }))
-    slots.push(slot(2, "mer", "18:30", "post", "feature", { feature: F(0) }))
+    slots.push(slot(2, "mer", "18:30", "post", "scopri-poster", { feature: "scopri" }))
   } else if (run === "B") {
     // Thursday: this weekend.
     if (fipavWeekend.length) slots.push(slot(3, "gio", "19:00", "story", "weekend-fipav", { events: fipavWeekend.slice(0, 40), total: fipavWeekend.length, weekend }))
@@ -96,15 +96,13 @@ export function plan(data, run, monday) {
     // Thursday post: «Frasi da rete», every week.
     slots.push({ ...slot(3, "gio", "18:30", "post", "frase"), photo: null })
 
-    slots.push(slot(4, "ven", "13:00", "post", "missing-one", { matches: openWeekend.slice(0, 4) }))
+    slots.push(slot(4, "ven", "13:00", "post", "curiosita"))
     slots.push(slot(4, "ven", "18:30", "story", "tonight"))
 
     if (sanderWeekend.length) slots.push(slot(5, "sab", "10:30", "story", "weekend-sander", { tournaments: sanderWeekend.slice(0, 4) }, true))
     else slots.push(slot(5, "sab", "10:30", "story", "feature-story", { feature: F(5) }, true))
 
-    slots.push(week % 2 === 0
-      ? slot(6, "dom", "11:00", "post", "feature", { feature: F(3) })
-      : slot(6, "dom", "11:00", "post", "community", { avoid: FEATURE_COVER[F(0)] }))
+    slots.push(slot(6, "dom", "11:00", "post", week % 2 === 0 ? "curiosita" : "glossario-poster"))
 
     // Sunday story: countdown to the next tournament after this Sunday.
     const nextSander = (data.tournaments ?? []).find((t) => romeDay(t.date) > d(6))

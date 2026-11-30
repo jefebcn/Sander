@@ -1,6 +1,6 @@
 /**
  * «Poster» look of @sanderbeachvolley (Alex, 30/11/2026): like running-club event posters.
- * Black and white photos with motion blur and heavy grain, big white brush lettering
+ * Photos with motion blur and heavy grain (muted film colour, sometimes black and white), big white brush lettering
  * (Caveat Brush, Permanent Marker for the loud words), halftone dots, small condensed
  * info blocks (Archivo Narrow), almost no colour: lime only as a small accent or as
  * the background of the FIPAV poster. Replaces the «bacheca» chat and the glow covers.
@@ -42,10 +42,30 @@ const FIT = `<script>window.__fit=()=>{document.querySelectorAll('[data-fit]').f
 const SVG = `<svg width="0" height="0" style="position:absolute"><filter id="mb" x="-10%" y="0" width="120%" height="100%"><feGaussianBlur stdDeviation="26 0"/></filter></svg>`
 const page = (body, bg = "#111") => `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}</style></head><body style="background:${bg}">${SVG}${body}<div class="grain"></div>${FIT}</body></html>`
 
-/** The photo in black and white, with a horizontal motion blur over it (shot at a slow shutter). */
-const mono = (src, { dark = 0.62, streak = 0.55 } = {}) => src ? `<div class="ph" style="background-image:url(${src});filter:grayscale(1) contrast(1.25) brightness(${dark})"></div>
-<div class="ph" style="background-image:url(${src});filter:url(#mb) grayscale(1) contrast(1.2) brightness(${dark + 0.1});opacity:${streak};transform:translateX(-40px)"></div>
-<div style="position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,rgba(0,0,0,0) 40%,rgba(0,0,0,.65) 100%)"></div>` : `<div style="position:absolute;inset:0;background:#141414"></div>`
+/**
+ * Photo tones (Alex, 30/11/2026: «non sono sempre in bianco e nero»): like the moodboard,
+ * most covers keep a muted film colour (warm sand, cold teal, natural), some are black and white.
+ * render.mjs picks one per post with tone(); the cover and its closing slide share it.
+ */
+const TONES = {
+  warm: { f: "saturate(.8) sepia(.28) contrast(1.15)", tint: "rgba(120,72,30,.22)" },
+  teal: { f: "saturate(.7) contrast(1.18) hue-rotate(-6deg)", tint: "rgba(20,70,70,.28)" },
+  natural: { f: "saturate(.92) contrast(1.1)", tint: "" },
+  bw: { f: "grayscale(1) contrast(1.25)", tint: "" },
+}
+let TONE = "warm"
+export const tone = (t) => { if (TONES[t]) TONE = t; return TONE }
+export const TONE_NAMES = Object.keys(TONES)
+
+/** The photo in the current tone, with a horizontal motion blur over it (shot at a slow shutter). */
+const mono = (src, { dark = 0.62, streak = 0.55 } = {}) => {
+  if (!src) return `<div style="position:absolute;inset:0;background:#141414"></div>`
+  const t = TONES[TONE], b = TONE === "bw" ? dark : dark + 0.1
+  return `<div class="ph" style="background-image:url(${src});filter:${t.f} brightness(${b})"></div>
+<div class="ph" style="background-image:url(${src});filter:url(#mb) ${t.f} brightness(${b + 0.1});opacity:${streak};transform:translateX(-40px)"></div>
+${t.tint ? `<div style="position:absolute;inset:0;background:${t.tint};mix-blend-mode:soft-light"></div>` : ""}
+<div style="position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,rgba(0,0,0,0) 40%,rgba(0,0,0,.65) 100%)"></div>`
+}
 /** Halftone: the photo in black and white seen through a dot screen, edges faded out. Works with any photo. */
 const halftone = (src, pos, { dot = 11, bright = 1.1, inv = false } = {}) => src ? `<div style="position:absolute;${pos};-webkit-mask-image:radial-gradient(circle,#000 50%,transparent 58%),radial-gradient(ellipse 50% 50% at 50% 50%,#000 60%,transparent 100%);-webkit-mask-size:${dot}px ${dot}px,100% 100%;-webkit-mask-repeat:repeat,no-repeat;-webkit-mask-composite:source-in;mask-composite:intersect">
 <div style="position:absolute;inset:0;background:url(${src}) center/cover;filter:grayscale(1) contrast(1.45) brightness(${bright})${inv ? " invert(1) contrast(1.3)" : ""}"></div></div>` : ""
@@ -56,10 +76,10 @@ const meta = (cols, top = 52, ink = false) => `<div class="row n${ink ? " ink" :
 // ─── Covers ──────────────────────────────────────────────────────────────────
 
 /** Curiosità: «Lo sapevi?» over the blurred photo, one number or word in marker, a short explanation. */
-export function curiosita({ n, big, line, text, img }) {
+export function curiosita({ n, big, line, text, img, label = "Curiosità", kicker = "Lo sapevi?" }) {
   return page(`${mono(img)}
-${meta([`Curiosità<br>n. ${String(n).padStart(2, "0")}`, "Beach<br>volley", "Salvalo<br>per dopo"])}
-<div class="B" style="position:absolute;left:52px;top:190px;font-size:150px;transform:rotate(-4deg);transform-origin:left">Lo sapevi?</div>
+${meta([`${esc(label)}<br>n. ${String(n).padStart(2, "0")}`, "Beach<br>volley", "Salvalo<br>per dopo"])}
+<div class="B" style="position:absolute;left:52px;top:190px;font-size:150px;transform:rotate(-4deg);transform-origin:left">${esc(kicker)}</div>
 <div data-fit="440" style="position:absolute;left:52px;right:52px;top:400px">${lines(big, "M", 250)}</div>
 <div data-fit="140" style="position:absolute;left:58px;right:52px;top:820px">${lines(line, "B", 104, `color:${L}`)}</div>
 <div class="n4" style="position:absolute;left:58px;width:620px;bottom:120px;font-size:30px">${esc(text)}</div>
@@ -111,8 +131,7 @@ ${halftone(img, "left:0;right:0;bottom:0;height:430px", { dot: 10 })}
 <div style="position:absolute;left:0;right:0;bottom:0;height:430px;background:linear-gradient(180deg,#0d0d0d 0%,rgba(13,13,13,0) 45%)"></div>
 ${meta([esc(kicker), "", "Sander"])}
 <div data-fit="300" style="position:absolute;left:52px;right:52px;top:130px">${lines(title, "B", 150)}</div>
-<div style="position:absolute;left:58px;right:58px;top:470px">${arr(items).map((t, i) => `<div style="display:flex;gap:26px;align-items:baseline;padding:20px 0;border-top:2px solid rgba(255,255,255,.18)"><span class="M" style="font-size:44px;color:${L};width:60px">${i + 1}</span><span class="n4" style="font-size:36px;font-weight:700;white-space:normal">${esc(t)}</span></div>`).join("")}</div>
-${note ? `<div class="n" style="position:absolute;left:58px;right:58px;bottom:470px;font-size:21px;opacity:.75">${esc(note)}</div>` : ""}
+<div style="position:absolute;left:58px;right:58px;top:470px">${arr(items).map((t, i) => `<div style="display:flex;gap:26px;align-items:baseline;padding:20px 0;border-top:2px solid rgba(255,255,255,.18)"><span class="M" style="font-size:44px;color:${L};width:60px">${i + 1}</span><span class="n4" style="font-size:36px;font-weight:700;white-space:normal">${esc(t)}</span></div>`).join("")}${note ? `<div class="n" style="padding-top:22px;border-top:2px solid rgba(255,255,255,.18);font-size:21px;opacity:.75">${esc(note)}</div>` : ""}</div>
 ${brand()}`)
 }
 
