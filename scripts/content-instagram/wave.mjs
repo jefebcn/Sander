@@ -75,7 +75,7 @@ const page = (g, body) => {
  * and picks new random crossings on its left and top edges for the posts still to come.
  * Inside the post the crossings are joined in random pairs by smooth curves that keep
  * clear of the text where they can. Crossings are saved in work/ribbon-edges.json.
- * Carousel slides continue the cover: each slide's left edge takes the slide before's right edge.
+ * Carousel slides draw their own ribbon, entering and leaving where their text leaves room.
  * The grid crops 34 px off each side (3:4): on left and right the ribbon leaves the edge
  * square, so it still meets its neighbour.
  */
@@ -87,13 +87,16 @@ const bez = (p0, c1, c2, p1, t) => { const u = 1 - t; return [0, 1].map((k) => u
 // Per layout: free zones [x0, y0, x1, y1] where a curve may bend, and the text boxes it should
 // keep clear of, each with a weight (headlines count more than small labels).
 const CREST = [900, 30, 1060, 180, 4], LABEL = [40, 40, 720, 100, 0.4]
+// Where each layout's photo sits: a ribbon with an odd number of ends finishes hidden behind it.
+const PHOTO_AT = { curio: [800, 790], scopri: [550, 330], fipav: [790, 650], frase: [240, 910], cta: [350, 390] }
+const hiddenEnd = (layout, r) => PHOTO_AT[layout] && { p: PHOTO_AT[layout], n: [Math.cos(r() * 6.28), Math.sin(r() * 6.28)], hidden: true }
 const ZONES = {
-  curio: { zones: [[560, 540, 1020, 1060], [700, 260, 1030, 470], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 110, 820, 240, 8], [40, 250, 640, 590, 8], [40, 600, 520, 760, 5], [40, 760, 520, 1070, 3]] },
-  scopri: { zones: [[150, 70, 950, 590], [700, 1000, 1030, 1110], [60, 1150, 1020, 1300]], keep: [CREST, [40, 620, 1040, 975, 8], [40, 980, 640, 1110, 3], [20, 540, 80, 1010, 0.4]] },
-  fipav: { zones: [[640, 400, 1010, 900], [860, 220, 1030, 380], [620, 920, 1030, 1110], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 100, 800, 370, 8], [40, 430, 620, 740, 8], [40, 720, 480, 860, 8], [40, 860, 560, 1010, 3]] },
+  curio: { zones: [[560, 540, 1020, 1060], [700, 260, 1030, 470], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 110, 820, 240, 8], [40, 250, 640, 590, 8], [40, 600, 520, 760, 8], [40, 760, 520, 1070, 8]] },
+  scopri: { zones: [[150, 70, 950, 590], [700, 1000, 1030, 1110], [60, 1150, 1020, 1300]], keep: [CREST, [40, 620, 1040, 975, 8], [40, 980, 640, 1110, 6], [20, 540, 80, 1010, 0.4]] },
+  fipav: { zones: [[640, 400, 1010, 900], [860, 220, 1030, 380], [620, 920, 1030, 1110], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 100, 800, 370, 8], [40, 430, 620, 740, 8], [40, 720, 480, 860, 8], [40, 860, 560, 1010, 6]] },
   frase: { zones: [[70, 740, 410, 1080], [480, 760, 1030, 1110], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 130, 1050, 700, 8]] },
   info: { zones: [[60, 1120, 1020, 1300], [840, 230, 1030, 1300]], keep: [CREST, LABEL, [40, 100, 820, 360, 8], [40, 380, 790, 1080, 5]] },
-  cta: { zones: [[70, 90, 630, 690], [700, 200, 1030, 700], [840, 700, 1030, 1300], [60, 1150, 1020, 1300]], keep: [CREST, [40, 740, 720, 1030, 8], [40, 1030, 800, 1085, 3]] },
+  cta: { zones: [[70, 90, 630, 690], [700, 200, 1030, 700], [840, 700, 1030, 1300], [60, 1150, 1020, 1300]], keep: [CREST, [40, 740, 720, 1030, 10], [40, 1030, 800, 1085, 6]] },
 }
 
 /** Cost of a set of sampled points: text covered (weighted) and wandering out of the page. */
@@ -132,7 +135,7 @@ function route(ends, layout, r) {
     if (!best || c < best.c) best = { c, segs }
   }
   return best.segs.map(({ A, B, parts }) => {
-    const out = (E) => [E.p[0] - E.n[0] * 140, E.p[1] - E.n[1] * 140]
+    const out = (E) => (E.hidden ? E.p : [E.p[0] - E.n[0] * 140, E.p[1] - E.n[1] * 140])
     return `M${out(A).map(Math.round)} L${A.p.map(Math.round)} ` + parts.map(([, c1, c2, p]) => `C${c1.map(Math.round)} ${c2.map(Math.round)} ${p.map(Math.round)}`).join(" ") + ` L${out(B).map(Math.round)}`
   })
 }
@@ -160,7 +163,7 @@ function pick(r, side, lo, hi, count, keep) {
       const c = cost(pts, keep, [E.p]) + r() * 0.3
       if (c < bestC) { bestC = c; bestV = v }
     }
-    if (bestV !== null) out.push(bestV)
+    if (bestV !== null && bestC < 4) out.push(bestV) // no clean spot on this side: one crossing fewer
   }
   return out
 }
@@ -176,24 +179,26 @@ function coverEdges(layout) {
   // A top crossing runs down into this post's own top: only where the photo is on top (Scopri),
   // never through a headline. The others link upward through their bottom edge instead.
   let nl = count(r), nt = TOP_OK.has(layout) ? count(r) : 0
-  if ((right.length + bottom.length + nl + nt) % 2) nl < 2 ? nl++ : nl--
-  if (right.length + bottom.length + nl + nt === 0) nl = 2
+  if (right.length + bottom.length + nl + nt === 0) nl = 1
   const left = pick(r, "left", 230, 1240, nl, keep), top = pick(r, "top", 200, 860, nt, keep)
-  // a side can come out short: keep the number of ends even
-  if ((left.length + top.length + right.length + bottom.length) % 2) (left.length ? left : top.length ? top : left).length ? (left.length ? left.pop() : top.pop()) : left.push(...pick(r, "left", 230, 1240, 1, keep))
-  if (CUR) { all[id] = { when, left, top, right, bottom }; writeE(all) }
+  let lft = left
+  if (!left.length && !top.length && !right.length && !bottom.length) lft = pick(r, "left", 230, 1240, 1, keep)
+  if (CUR) { all[id] = { when, left: lft, top, right, bottom }; writeE(all) }
   DECK = right
-  return { ends: [...left.map((v) => endpoint("left", v)), ...top.map((v) => endpoint("top", v)), ...right.map((v) => endpoint("right", v)), ...bottom.map((v) => endpoint("bottom", v))], r }
+  const ends = [...lft.map((v) => endpoint("left", v)), ...top.map((v) => endpoint("top", v)), ...right.map((v) => endpoint("right", v)), ...bottom.map((v) => endpoint("bottom", v))]
+  // odd number of ends: the last one hides behind the photo (or, with no photo, one is left out)
+  if (ends.length % 2) { const h = hiddenEnd(layout, r); h ? ends.push(h) : ends.pop() }
+  return { ends, r }
 }
-/** Crossings of an inner slide: left = the previous slide's right, right new. */
+/** Crossings of an inner slide: its own, left and right, where the text leaves room (the slide's
+ * text sits right at the left edge, so inheriting the cover's crossings would cover it). */
 function slideEdges(layout) {
   const r = rng(seedOf((CUR?.id ?? "p") + layout) + SEED), keep = ZONES[layout].keep
-  const left = DECK ?? []
-  let nr = left.length % 2 ? 1 : (left.length ? 2 * Math.floor(r() * 1.5) : 2)
-  const right = pick(r, "right", 230, 1240, nr, keep)
-  if ((left.length + right.length) % 2) right.pop()
+  const left = pick(r, "left", 230, 1240, 1, keep), right = pick(r, "right", 230, 1240, 1 + Math.floor(r() * 2), keep)
   DECK = right
-  return { ends: [...left.map((v) => endpoint("left", v)), ...right.map((v) => endpoint("right", v))], r }
+  const ends = [...left.map((v) => endpoint("left", v)), ...right.map((v) => endpoint("right", v))]
+  if (ends.length % 2) { const h = hiddenEnd(layout, r); h ? ends.push(h) : ends.pop() }
+  return { ends, r }
 }
 const ribbonSvg = (g, layout, { ends, r }) => ends.length < 2 ? "" : `<svg class="L" style="z-index:1" viewBox="0 0 1080 1350">${route(ends, layout, r).map((d) => `<path d="${d}" fill="none" stroke="${GROUNDS[g].rib}" stroke-width="${RW}" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}</svg>`
 const ribbon = (g, layout) => ribbonSvg(g, layout, coverEdges(layout))

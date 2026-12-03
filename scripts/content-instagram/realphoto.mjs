@@ -30,13 +30,15 @@ const TOPIC = {
 const CACHE = join(KIT, "work", "real-cache")
 const cachePath = (p) => join(CACHE, `${p.id}.jpg`)
 const sleep = (s) => execFileSync("sleep", [String(s)])
-/** Downloads a photo into work/real-cache (Flickr answers 429 when asked too fast: wait and retry). */
+/** Downloads a photo into work/real-cache, through Openverse first, then from its source. */
 function fetchPhoto(p) {
   const f = cachePath(p)
   if (existsSync(f) && statSync(f).size > 20000) return true
   mkdirSync(CACHE, { recursive: true })
   for (let t = 0; t < 2; t++) {
-    try { execFileSync("curl", ["-sSL", "--fail", "--max-time", "60", "-o", f, p.url], { stdio: "pipe" }); if (statSync(f).size > 20000) return true } catch { /* retry */ }
+    // Openverse serves the full-size image itself (Flickr refuses this machine with 429).
+    const url = t === 0 ? `https://api.openverse.org/v1/images/${p.id}/thumb/?full_size=true&compressed=false` : p.url
+    try { execFileSync("curl", ["-sSL", "--fail", "--max-time", "60", "-o", f, url], { stdio: "pipe" }); if (statSync(f).size > 20000) return true } catch { /* retry */ }
     sleep(5)
   }
   return false
@@ -78,5 +80,5 @@ export function creditFor(slotId) {
 
 // node realphoto.mjs --prefetch: downloads every unused photo into the cache, slowly.
 if (process.argv[2] === "--prefetch") {
-  for (const p of JSON.parse(readFileSync(LIST, "utf8")).filter((x) => !x.used)) { console.log(p.id, fetchPhoto(p) ? "ok" : "NO"); sleep(4) }
+  for (const p of JSON.parse(readFileSync(LIST, "utf8")).filter((x) => !x.used)) { console.log(p.id, fetchPhoto(p) ? "ok" : "NO"); sleep(7) }
 }
