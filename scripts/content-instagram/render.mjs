@@ -20,7 +20,7 @@ import { createRequire } from "module"
 import { FEATURES, TONIGHT, HASHTAGS, pick, FRASI, FRASI_START, GANCI, CHATS, CITAZIONI, GIOCHI, GIOCO_FACES, NOTIFICHE, FLAGS, CARTE, GLOSSARIO, CURIOSITA, SCOPRI_POSTER } from "./content.mjs"
 import * as N0 from "./formats.mjs"
 import * as G from "./glow.mjs"
-import * as PO from "./poster.mjs"
+import * as PO from "./wave.mjs" // «wave» look (Alex, 03/12/2026); poster.mjs was the 30/11 look
 import { aiPhoto } from "./bgai.mjs"
 import { FEATURE_COVER } from "./plan.mjs"
 import { fresh, used, NEEDS, NothingNew } from "./fresh.mjs"
