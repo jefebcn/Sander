@@ -62,21 +62,77 @@ const page = (g, body) => {
   return `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}</style></head><body style="background:${G.bg};color:${G.ink}">${body}${paper(g)}${FIT}</body></html>`
 }
 
-/** The ribbon: one thick stroke with round ends, path in page coordinates (1080×1350). */
-const ribbon = (g, d, { w = 150, z = 1, op = 1 } = {}) => `<svg class="L" style="z-index:${z};opacity:${op}" viewBox="0 0 1080 1350"><path d="${d}" fill="none" stroke="${GROUNDS[g].rib}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-const RIB = {
-  // big S from the top right to the bottom left
-  s: "M1180,140 C860,40 640,260 760,470 C880,680 1060,760 860,960 C660,1160 300,1000 120,1180 C40,1260 -20,1300 -120,1290",
-  // loop through the middle, like a lace
-  loop: "M-120,1000 C200,1080 420,1180 640,1040 C900,880 820,620 620,660 C400,700 520,980 820,1060 C1000,1110 1120,1060 1200,1000",
-  // sweep along the bottom and up the right edge
-  sweep: "M-120,1210 C200,1100 520,1260 760,1120 C980,990 900,760 1040,600 C1100,530 1160,520 1200,520",
-  // wave across the top
-  top: "M-120,330 C120,140 360,120 520,260 C700,420 900,380 1000,200 C1040,130 1100,80 1200,70",
-  // diagonal swoosh behind the title
-  corner: "M640,-120 C600,160 980,200 960,460 C950,600 1060,660 1200,620",
-  diag: "M-120,760 C180,640 300,420 560,470 C820,520 760,860 1000,880 C1080,886 1140,860 1200,820",
+/**
+ * The ribbon, one thick stroke with round ends, in page coordinates (1080×1350).
+ * It always crosses the left and right edges flat at the same height (PORT), so two posts
+ * side by side in the profile grid join into one ribbon, whatever the order (Alex, 03/12/2026:
+ * «le linee che si connettono da post a post»). It also runs along the bottom band under the
+ * footer and the crest, and loops up into the page in the middle, a different loop per format.
+ * Carousel slides use the same ports, so the ribbon also runs on when you swipe.
+ * The grid crops 34 px off each side (3:4): the ribbon is flat there, so it still meets.
+ */
+const PORT = 1215, RW = 150
+/** Seeded random numbers, so a re-render draws the same ribbon. */
+const rng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+/**
+ * A free ribbon (Alex, 03/12/2026: «non devono seguire una logica, solo connettersi fra i lati»):
+ * it enters flat at PORT on the left, wanders through 2–4 random points picked in the free
+ * zones of the layout (behind the photo, empty corners, the bottom band), in any order, so it
+ * can loop back on itself, then leaves flat at PORT on the right. Smoothed with Catmull-Rom.
+ */
+const bez = (p0, c1, c2, p1, t) => { const u = 1 - t; return [0, 1].map((k) => u * u * u * p0[k] + 3 * u * u * t * c1[k] + 3 * u * t * t * c2[k] + t * t * t * p1[k]) }
+const oneRibbon = (zones, r) => {
+  const pts = [[-260, PORT], [-80, PORT], [60, PORT]]
+  const k = 2 + Math.floor(r() * 3)
+  let last = -1
+  for (let i = 0; i < k; i++) {
+    let z = Math.floor(r() * zones.length); if (z === last && zones.length > 1) z = (z + 1) % zones.length; last = z
+    const [x0, y0, x1, y1] = zones[z], prev = pts[pts.length - 1]
+    // points at least 260 px apart, so the curve sweeps instead of making elbows
+    let p = null
+    for (let tries = 0; tries < 12; tries++) { p = [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)]; if (Math.hypot(p[0] - prev[0], p[1] - prev[1]) >= 260) break }
+    pts.push(p)
+  }
+  pts.push([1020, PORT], [1160, PORT], [1340, PORT])
+  const segs = []
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)]
+    segs.push([p1, [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6], p2])
+  }
+  return segs
 }
+/** True when the ribbon (half width + a margin) touches one of the text boxes. */
+const hits = (segs, keep) => segs.some((sg) => {
+  for (let t = 0; t <= 1; t += 1 / 30) {
+    const [x, y] = bez(...sg, t), m = RW / 2 + 10
+    if (keep.some(([x0, y0, x1, y1]) => x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m)) return true
+  }
+  return false
+})
+/** Tries random ribbons until one keeps clear of the text (Alex wants the text readable). */
+const freeRibbon = ({ zones, keep }, seed) => {
+  const r = rng(seed * 7919)
+  // Keep up to 12 clear candidates, then pick one that really travels up the page (span ≥ 380 px).
+  const ok = []
+  for (let n = 0; n < 600 && ok.length < 12; n++) { const c = oneRibbon(zones, r); if (!hits(c, keep)) ok.push(c) }
+  const top = (c) => Math.min(...c.flatMap((sg) => sg.map((p) => p[1])))
+  const tall = ok.filter((c) => PORT - top(c) >= 380)
+  let segs = tall.length ? tall[Math.floor(r() * tall.length)] : ok.sort((a, b) => top(a) - top(b))[0]
+  segs ??= oneRibbon([[200, 1200, 900, 1230]], r)
+  return segs.reduce((d, [, c1, c2, p], i) => d + ` C${c1.map(Math.round)} ${c2.map(Math.round)} ${p.map(Math.round)}`, `M${segs[0][0]}`)
+}
+// Per layout: free zones [x0, y0, x1, y1] where the ribbon's random points fall, and the text
+// boxes it must keep clear of (crest and footer included). The ribbon may pass behind the photo.
+const CREST = [900, 30, 1060, 180], LABEL = [40, 40, 820, 100]
+const ZONES = {
+  curio: { zones: [[560, 540, 1020, 1060], [700, 260, 1030, 470], [60, 1130, 1020, 1300], [700, 1100, 1040, 1300]], keep: [CREST, LABEL, [40, 110, 820, 240], [40, 250, 640, 590], [40, 600, 520, 1070]] },
+  scopri: { zones: [[150, 70, 950, 590], [700, 1000, 1030, 1110], [60, 1150, 1020, 1300]], keep: [CREST, [40, 620, 1040, 975], [40, 980, 640, 1110], [20, 540, 80, 1010]] },
+  fipav: { zones: [[640, 400, 1010, 900], [860, 220, 1030, 380], [620, 920, 1030, 1110], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 100, 800, 370], [40, 430, 620, 740], [40, 720, 480, 860], [40, 860, 560, 1010]] },
+  frase: { zones: [[70, 740, 410, 1080], [480, 760, 1030, 1110], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 130, 1050, 700]] },
+  info: { zones: [[60, 1120, 1020, 1300], [840, 230, 1030, 1300]], keep: [CREST, LABEL, [40, 100, 820, 360], [40, 380, 790, 1080]] },
+  cta: { zones: [[70, 90, 630, 690], [700, 200, 1030, 700], [840, 700, 1030, 1300], [60, 1150, 1020, 1300]], keep: [CREST, [40, 740, 720, 1030], [40, 1030, 800, 1085]] },
+}
+const ribbon = (g, zone, { z = 1 } = {}) => `<svg class="L" style="z-index:${z}" viewBox="0 0 1080 1350"><path d="${freeRibbon(ZONES[zone], SEED)}" fill="none" stroke="${GROUNDS[g].rib}" stroke-width="${RW}" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 
 /** The photo cut into a soft blob, with a thin contour slightly off the edge. */
 const BLOBS = [
@@ -94,7 +150,10 @@ ${ring ? `<svg style="position:absolute;inset:-22px;width:calc(100% + 44px);heig
 <div style="position:absolute;inset:0;clip-path:url(#${id});background:url(${src}) center/cover;filter:saturate(${sat}) contrast(1.06)"></div></div>`
 }
 
-const crest = (g, pos = "right:50px;bottom:44px", h = 150) => `<img src="${LOGO}" style="position:absolute;${pos};height:${h}px;z-index:40;filter:${GROUNDS[g].logo}">`
+/** The crest, top right. */
+const crest = (g) => `<img src="${LOGO}" style="position:absolute;right:54px;top:44px;height:120px;z-index:40;filter:${GROUNDS[g].logo}">`
+/** Small footer line in the ground's ink, bottom left, under the ribbon's way in. */
+const foot = (g, text) => `<div class="si" style="position:absolute;left:64px;bottom:22px;z-index:40;font-size:20px;opacity:.85">${text}</div>`
 const vert = (text, pos = "left:44px;bottom:70px") => `<div class="s" style="position:absolute;${pos};transform:rotate(-90deg);transform-origin:left bottom;white-space:nowrap;font-size:20px;letter-spacing:.14em;z-index:30;translate:24px 0">${esc(text)}</div>`
 /** A short bold arrow pointing up-left (↖) or down-right (↘), drawn as a stroke. */
 const arrow = (color, pos, dir = "ul", s = 64) => `<svg style="position:absolute;${pos};width:${s}px;height:${s}px;z-index:30" viewBox="0 0 10 10"><path d="${dir === "ul" ? "M8.5,8.5 L2,2 M2,7 L2,2 L7,2" : "M1.5,1.5 L8,8 M8,3 L8,8 L3,8"}" fill="none" stroke="${color}" stroke-width="1.7" stroke-linecap="square"/></svg>`
@@ -104,85 +163,80 @@ const echo = (a, size, color, extra = "") => {
   const L = arr(a)
   return `${lines(L, size, `color:${color};${extra}`)}<div class="H O" style="font-size:${size}px;color:transparent;-webkit-text-stroke-color:${color};${extra}">${esc(L[L.length - 1])}</div>`
 }
+const label = (text, extra = "") => `<div class="si" style="position:absolute;left:64px;top:64px;z-index:10;${extra}">${text}</div>`
 
 // ─── Covers ──────────────────────────────────────────────────────────────────
 
 /** Curiosità: «Lo sapevi?», one huge number or word with its outline echo, photo blob, short text. */
-export function curiosita({ n, big, line, text, img, label = "Curiosità", kicker = "Lo sapevi?" }) {
+export function curiosita({ n, big, line, text, img, label: lab = "Curiosità", kicker = "Lo sapevi?" }) {
   const g = TONE, G = GROUNDS[g]; SEED = seedOf(big + n)
-  return page(g, `${ribbon(g, RIB.sweep, { w: 160 })}
-${blob(g, img, "right:60px;top:560px;width:500px;height:560px", { shape: n })}
-<div class="si" style="position:absolute;left:64px;top:64px;z-index:10">${esc(label)} · n. ${String(n).padStart(2, "0")}</div>
-${arrow(G.hi, "right:64px;top:56px", "ul", 58)}
+  return page(g, `${ribbon(g, "curio")}
+${blob(g, img, "right:60px;top:520px;width:480px;height:540px", { shape: n })}
+${label(`${esc(lab)} · n. ${String(n).padStart(2, "0")}`)}
 <div data-fit="240" style="position:absolute;left:58px;right:60px;top:120px;z-index:10">${lines(kicker, 130, `color:${G.ink}`)}</div>
 <div data-fit="330" style="position:absolute;left:52px;right:60px;top:262px;z-index:10">${echo(big, 190, G.hi)}</div>
-<div data-fit="130" style="position:absolute;left:62px;width:450px;top:640px;z-index:10">${lines(line, 60, `color:${G.ink};white-space:normal`)}</div>
-<div class="p" style="position:absolute;left:64px;width:440px;top:800px;z-index:10;font-size:27px">${esc(text)}</div>
-<div class="si" style="position:absolute;left:64px;bottom:64px;z-index:10;font-size:24px">Salvalo · Swipe</div>
-${crest(g, "right:50px;bottom:40px", 140)}`)
+<div data-fit="130" style="position:absolute;left:62px;width:450px;top:620px;z-index:10">${lines(line, 60, `color:${G.ink};white-space:normal`)}</div>
+<div class="p" style="position:absolute;left:64px;width:440px;top:770px;z-index:10;font-size:27px">${esc(text)}</div>
+${crest(g)}`)
 }
 
-/** Modalità Scopri: photo blob on top wrapped by the ribbon, title in heavy italic, small info list. */
-export function scopri({ title, kicker, foot, info, img }) {
+/** Modalità Scopri: photo blob on top, title in heavy italic, small info list, a curl on the right. */
+export function scopri({ title, kicker, info, img }) {
   const g = TONE, G = GROUNDS[g]; SEED = seedOf(arr(title).join())
-  return page(g, `${ribbon(g, RIB.top, { w: 150, z: 4 })}
-${blob(g, img, "left:150px;top:70px;width:800px;height:560px", { shape: 1 })}
-<div class="si" style="position:absolute;left:64px;top:660px;z-index:10;color:${G.hi}">${esc(kicker)} · 18+</div>
-<div data-fit="330" style="position:absolute;left:58px;right:60px;top:706px;z-index:10">${lines(title, 112, `color:${G.ink}`)}</div>
-<div style="position:absolute;left:64px;width:560px;top:1060px;z-index:10">${arr(info).map((t, i) => `<div class="${i ? "p" : "si"}" style="font-size:${i ? 24 : 24}px;line-height:1.3">${i ? "· " : ""}${esc(t)}</div>`).join("")}</div>
-${crest(g, "right:50px;bottom:44px", 160)}
-${vert("Beach volley · 2v2 · Gratis", "left:40px;top:600px")}`)
+  return page(g, `${ribbon(g, "scopri")}
+${blob(g, img, "left:150px;top:70px;width:800px;height:520px", { shape: 1 })}
+<div class="si" style="position:absolute;left:64px;top:630px;z-index:10;color:${G.hi}">${esc(kicker)} · 18+</div>
+<div data-fit="300" style="position:absolute;left:58px;right:60px;top:676px;z-index:10">${lines(title, 112, `color:${G.ink}`)}</div>
+<div style="position:absolute;left:64px;width:560px;top:990px;z-index:10">${arr(info).map((t, i) => `<div class="${i ? "p" : "si"}" style="font-size:24px;line-height:1.3">${i ? "· " : ""}${esc(t)}</div>`).join("")}</div>
+${vert("Beach volley · 2v2 · Gratis", "left:40px;top:560px")}
+${crest(g)}`)
 }
 
-/** FIPAV weekend: «Weekend da torneo», the count with its outline echo, cities, ribbon underneath. */
+/** FIPAV weekend: «Weekend da torneo» with its echo, the count, cities, the photo on the right. */
 export function fipav({ count, dates, cities, more, img, head = ["Weekend", "da torneo"] }) {
   const g = TONE, G = GROUNDS[g]; SEED = seedOf(dates + count)
-  return page(g, `${ribbon(g, RIB.s, { w: 165 })}
-${blob(g, img, "right:70px;top:430px;width:440px;height:500px", { shape: 2 })}
-<div class="si" style="position:absolute;left:64px;top:64px;z-index:10">Calendario FIPAV · ${dates.replace(/<br>/g, " ")}</div>
+  return page(g, `${ribbon(g, "fipav")}
+${blob(g, img, "right:70px;top:400px;width:440px;height:500px", { shape: 2 })}
+${label(`Calendario FIPAV · ${dates.replace(/<br>/g, " ")} · Fonte FIPAV`)}
 <div data-fit="250" style="position:absolute;left:58px;right:60px;top:116px;z-index:10">${echo(head, 120, G.hi)}</div>
-<div style="position:absolute;left:58px;top:470px;z-index:10;display:flex;align-items:flex-end;gap:18px"><div class="H" style="font-size:330px;line-height:.8;color:${G.ink}">${esc(count)}</div>${arrow(G.hi, "position:relative", "ul", 70)}</div>
-<div class="H" style="position:absolute;left:62px;top:760px;font-size:110px;z-index:10;color:${G.ink}">Tornei</div>
-<div class="s" style="position:absolute;left:64px;width:520px;top:900px;z-index:10;font-size:26px;line-height:1.35">${cities.slice(0, 5).map(esc).join(" · ")}${more > 0 ? ` · +${more}` : ""}</div>
-<div class="si" style="position:absolute;left:64px;bottom:64px;z-index:10;font-size:22px">Fonte: FIPAV · Swipe</div>
-${crest(g, "right:50px;bottom:44px", 150)}`)
+<div style="position:absolute;left:58px;top:450px;z-index:10;display:flex;align-items:flex-end;gap:18px"><div class="H" style="font-size:310px;line-height:.8;color:${G.ink}">${esc(count)}</div>${arrow(G.hi, "position:relative", "ul", 70)}</div>
+<div class="H" style="position:absolute;left:62px;top:730px;font-size:110px;z-index:10;color:${G.ink}">Tornei</div>
+<div class="s" style="position:absolute;left:64px;width:480px;top:870px;z-index:10;font-size:26px;line-height:1.35">${cities.slice(0, 5).map(esc).join(" · ")}${more > 0 ? ` · +${more}` : ""}</div>
+${crest(g)}`)
 }
 
-/** Frasi da rete: the line huge in italic capitals, the punch line in the accent, a small round photo. */
+/** Frasi da rete: the line huge in italic capitals, the punch line in the accent, a small photo on the left. */
 export function frase({ n, d, h, img }) {
   const g = TONE, G = GROUNDS[g]; SEED = seedOf(arr(d).join() + n)
-  return page(g, `${ribbon(g, RIB.loop, { w: 150 })}
-<div class="si" style="position:absolute;left:64px;top:64px;z-index:10">Frasi da rete · n. ${String(n).padStart(2, "0")}</div>
-${arrow(G.hi, "right:64px;top:56px", "ul", 58)}
-<div data-fit="600" style="position:absolute;left:58px;right:70px;top:140px;z-index:10">${lines(d, 160, `color:${G.ink}`)}<div style="height:30px"></div>${lines(h, 80, `color:${G.hi}`)}</div>
-${blob(g, img, "right:70px;top:760px;width:300px;height:300px", { shape: 0 })}
-<div class="si" style="position:absolute;left:64px;bottom:64px;z-index:10;font-size:22px">Ogni giovedì · Salvala</div>
-${crest(g, "right:50px;bottom:44px", 130)}`)
+  return page(g, `${ribbon(g, "frase")}
+${label(`Frasi da rete · n. ${String(n).padStart(2, "0")} · ogni giovedì`)}
+<div data-fit="560" style="position:absolute;left:58px;right:70px;top:140px;z-index:10">${lines(d, 160, `color:${G.ink}`)}<div style="height:30px"></div>${lines(h, 80, `color:${G.hi}`)}</div>
+${blob(g, img, "left:70px;top:740px;width:340px;height:340px", { shape: 0 })}
+${crest(g)}`)
 }
 
 // ─── Inner slides ────────────────────────────────────────────────────────────
 
-/** Info slide (next ground): title with echo, numbered list, ribbon in the corner. */
+/** Info slide (next ground): title with echo, numbered list, a small curl at the end. */
 export function infoPoster({ kicker, title, items, note, img }) {
   const g = next(1), G = GROUNDS[g]; SEED = seedOf(arr(items).join())
   void img
-  return page(g, `${ribbon(g, RIB.diag.replace("M-120,760", "M-120,1250").replace(/C180,640 300,420 560,470 C820,520 760,860 1000,880/, "C200,1180 380,1320 640,1250 C880,1185 960,1060 1060,1060"), { w: 130 })}
-<div class="si" style="position:absolute;left:64px;top:64px;z-index:10;color:${G.hi}">${esc(kicker)}</div>
+  const many = arr(items).length > 3
+  return page(g, `${ribbon(g, "info")}
+${label(esc(kicker), `color:${G.hi}`)}
 <div data-fit="230" style="position:absolute;left:58px;right:60px;top:116px;z-index:10">${echo(title, 120, G.ink)}</div>
-<div style="position:absolute;left:64px;right:64px;top:440px;z-index:10">${arr(items).map((t, i) => `<div style="display:flex;gap:26px;align-items:baseline;padding:30px 0;border-top:3px solid ${G.ink}">
-<span class="H" style="font-size:72px;width:80px;color:${G.hi === G.ink ? G.ink : G.hi}">${i + 1}</span><span class="p" style="font-weight:700;font-size:40px">${esc(t)}</span></div>`).join("")}
+<div style="position:absolute;left:64px;right:290px;top:${many ? 400 : 440}px;z-index:10">${arr(items).map((t, i) => `<div style="display:flex;gap:26px;align-items:baseline;padding:${many ? 18 : 30}px 0;border-top:3px solid ${G.ink}">
+<span class="H" style="font-size:${many ? 56 : 72}px;width:80px;color:${G.hi}">${i + 1}</span><span class="p" style="font-weight:700;font-size:${many ? 32 : 40}px">${esc(t)}</span></div>`).join("")}
 ${note ? `<div class="s" style="padding-top:20px;border-top:3px solid ${G.ink};font-size:21px;opacity:.8">${esc(note)}</div>` : ""}</div>
-${crest(g, "right:50px;bottom:44px", 130)}`)
+${crest(g)}`)
 }
 
 /** Closing slide (next-but-one ground): photo blob, title, «Scarica Sander · Link in bio». */
 export function ctaPoster({ title, img }) {
   const g = next(2), G = GROUNDS[g]; SEED = seedOf(arr(title).join() + g)
-  return page(g, `${ribbon(g, RIB.corner, { w: 150 })}
-${blob(g, img, "left:70px;top:90px;width:560px;height:620px", { shape: 1 })}
-
-<div data-fit="300" style="position:absolute;left:58px;right:60px;top:770px;z-index:10">${lines(title, 120, `color:${G.ink}`)}</div>
-<div class="si" style="position:absolute;left:64px;bottom:120px;z-index:10;font-size:30px;color:${G.hi}">Scarica Sander</div>
-<div class="s" style="position:absolute;left:64px;bottom:70px;z-index:10;font-size:22px">App gratis · Link in bio</div>
-${crest(g, "right:50px;bottom:44px", 170)}`)
+  return page(g, `${ribbon(g, "cta")}
+${blob(g, img, "left:70px;top:90px;width:560px;height:600px", { shape: 1 })}
+<div data-fit="270" style="position:absolute;left:58px;right:360px;top:750px;z-index:10">${lines(title, 120, `color:${G.ink}`)}</div>
+<div class="si" style="position:absolute;left:64px;top:1040px;z-index:10;font-size:30px;color:${G.hi}">Scarica Sander · app gratis · link in bio</div>
+${crest(g)}`)
 }
