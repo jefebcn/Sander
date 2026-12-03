@@ -201,6 +201,8 @@ const FP = {
 }
 /** Closing poster titles, rotated by week. */
 const CTA_TITLES = [["Ci vediamo", "in campo."], ["Il quarto", "c'è."], ["Prima il 2v2,", "poi lo spritz."], ["La sabbia", "ti aspetta."], ["Scegli bene", "con chi giochi."], ["Gioca,", "poi si vede."]]
+/** One closing title per post slot: consecutive posts never share it (5 posts a week, 6 titles). */
+const ctaTitle = (slot) => CTA_TITLES[(slot.week * 5 + ({ lun: 0, mer: 1, gio: 2, ven: 3, dom: 4 }[slot.day] ?? 0)) % CTA_TITLES.length]
 let KEY = "" // what a story showed: saved as its Buffer text, so it is never repeated
 
 /** A fun cover (+ the app slide that follows it), the first variant not used yet. */
@@ -244,7 +246,7 @@ async function renderSlot(slot, browser) {
         frames: [
           PO.scopri({ ...c, img: PHOTO, info: ["Su Sander, gratis", "Un giocatore alla volta.", "Like su una foto o una risposta,", "match, chat e in campo."] }),
           PO.infoPoster({ kicker: "Come funziona Scopri", title: ["In tre mosse"], items: ["Crea il profilo con ruolo, livello e comuni", "Like su una foto o su una risposta", "Match, chat e fissate la partita"], note: "Scopri è per maggiorenni.", img: PHOTO }),
-          PO.ctaPoster({ title: pick(CTA_TITLES, w), img: PHOTO }),
+          PO.ctaPoster({ title: ctaTitle(slot), img: PHOTO }),
         ],
         caption: caption([`${c.title.join(" ")} 🏐`, `${c.foot.join(" ")} Su Scopri vedi un giocatore alla volta, al tuo livello e vicino a te: like su una foto o su una risposta, match, chat e fissate la partita.`, "Swipe per vedere come funziona. App gratis, link in bio.", HASHTAGS]),
       }
@@ -254,7 +256,7 @@ async function renderSlot(slot, browser) {
       const c = fresh("CURIOSITA", CURIOSITA, w, FP.CURIOSITA)
       const n = c.n ?? CURIOSITA.indexOf(c) + 1
       return {
-        frames: [PO.curiosita({ ...c, n, img: PHOTO }), PO.ctaPoster({ title: pick(CTA_TITLES, w + 1), img: PHOTO })],
+        frames: [PO.curiosita({ ...c, n, img: PHOTO }), PO.ctaPoster({ title: ctaTitle(slot), img: PHOTO })],
         caption: caption([`${FP.CURIOSITA(c)} 🏐`, c.text, "Salvalo per la prossima partita. La partita la trovi su SANDER: link in bio.", HASHTAGS]),
       }
     }
@@ -263,7 +265,7 @@ async function renderSlot(slot, browser) {
       const g = fresh("GLOSSARIO", GLOSSARIO, 0, FP.GLOSSARIO)
       const n = g.n ?? GLOSSARIO.indexOf(g) + 1
       return {
-        frames: [PO.curiosita({ n, label: "Glossario", kicker: "Si dice così", big: g.word, line: g.sound.split(" · ")[1] ?? "", text: `${g.def} «${g.use}»`, img: PHOTO }), PO.ctaPoster({ title: pick(CTA_TITLES, w + 2), img: PHOTO })],
+        frames: [PO.curiosita({ n, label: "Glossario", kicker: "Si dice così", big: g.word, line: g.sound.split(" · ")[1] ?? "", text: `${g.def} «${g.use}»`, img: PHOTO }), PO.ctaPoster({ title: ctaTitle(slot), img: PHOTO })],
         caption: caption([`${FP.GLOSSARIO(g)} 🏐`, g.def, `Si usa così: «${g.use}»`, "Salvalo per la prossima partita. Link in bio.", HASHTAGS]),
       }
     }
