@@ -22,6 +22,7 @@ import * as N0 from "./formats.mjs"
 import * as G from "./glow.mjs"
 import * as PO from "./wave.mjs" // «wave» look (Alex, 03/12/2026); poster.mjs was the 30/11 look
 import { aiPhoto } from "./bgai.mjs"
+import { realPhoto, creditFor } from "./realphoto.mjs"
 import { FEATURE_COVER } from "./plan.mjs"
 import { fresh, used, NEEDS, NothingNew } from "./fresh.mjs"
 
@@ -230,7 +231,9 @@ async function renderSlot(slot, browser) {
   // Since 26/11 every cover and every story gets a fresh AI photo (bgai.mjs, cached there).
   // Slots already past are not published (publish.mjs skips them): no paid photo for them.
   const past = slot.date && slot.time && Date.parse(`${slot.date}T${slot.time}:00+01:00`) < Date.now()
-  PHOTO = existsSync(newPhoto) ? b64(newPhoto, "image/jpeg") : (past ? null : await aiPhoto(slot.id, slot.type === "story" ? "story" : "post")) ?? (slot.photo ? photoUrl(slot.photo) : null)
+  // Posts (wave look, 03/12/2026): a real free photo picked by topic (realphoto.mjs), never an AI one.
+  if (slot.type === "post" && !past && !existsSync(newPhoto)) realPhoto(slot)
+  PHOTO = existsSync(newPhoto) ? b64(newPhoto, "image/jpeg") : (past || slot.type === "post" ? null : await aiPhoto(slot.id, "story")) ?? (slot.photo ? photoUrl(slot.photo) : null)
   // Poster photo tone: warm, teal, natural or black and white, never the same on two posts in a row.
   PO.tone(PO.TONE_NAMES[(w * 5 + ({ lun: 0, mer: 1, gio: 2, ven: 3, dom: 4 }[slot.day] ?? 0)) % PO.TONE_NAMES.length])
   // Wave ribbon: every post joins the grid chain in publishing order (wave.mjs, work/ribbon-edges.json).
@@ -399,7 +402,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       console.error(`[render] ${slot.id} ${slot.kind}: niente di nuovo in ${e.message}, saltato`)
       continue
     }
-    const { frames, caption: text } = out
+    const { frames } = out
+    // Credit of a real photo at the end of the caption (CC BY asks for it).
+    const credit = slot.type === "post" ? creditFor(slot.id) : null
+    const text = credit ? `${out.caption}\n\n${credit}` : out.caption
     const size = slot.type === "story" ? S : P
     await shot.setViewportSize({ width: size.w, height: size.h })
     const files = []
