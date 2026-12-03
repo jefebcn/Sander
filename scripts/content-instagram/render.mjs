@@ -21,7 +21,6 @@ import { FEATURES, TONIGHT, HASHTAGS, pick, FRASI, FRASI_START, GANCI, CHATS, CI
 import * as N0 from "./formats.mjs"
 import * as G from "./glow.mjs"
 import * as PO from "./wave.mjs" // «wave» look (Alex, 03/12/2026); poster.mjs was the 30/11 look
-import { aiPhoto } from "./bgai.mjs"
 import { realPhoto, creditFor } from "./realphoto.mjs"
 import { FEATURE_COVER } from "./plan.mjs"
 import { fresh, used, NEEDS, NothingNew } from "./fresh.mjs"
@@ -233,11 +232,12 @@ async function renderSlot(slot, browser) {
   const past = slot.date && slot.time && Date.parse(`${slot.date}T${slot.time}:00+01:00`) < Date.now()
   // Posts (wave look, 03/12/2026): a real free photo picked by topic (realphoto.mjs), never an AI one.
   if (slot.type === "post" && !past && !existsSync(newPhoto)) realPhoto(slot)
-  PHOTO = existsSync(newPhoto) ? b64(newPhoto, "image/jpeg") : (past || slot.type === "post" ? null : await aiPhoto(slot.id, "story")) ?? (slot.photo ? photoUrl(slot.photo) : null)
+  PHOTO = existsSync(newPhoto) ? b64(newPhoto, "image/jpeg") : null /* no AI photos any more (03/12/2026): wave stories show the app in a phone */ ?? (slot.photo ? photoUrl(slot.photo) : null)
   // Poster photo tone: warm, teal, natural or black and white, never the same on two posts in a row.
   PO.tone(PO.TONE_NAMES[(w * 5 + ({ lun: 0, mer: 1, gio: 2, ven: 3, dom: 4 }[slot.day] ?? 0)) % PO.TONE_NAMES.length])
   // Wave ribbon: every post joins the grid chain in publishing order (wave.mjs, work/ribbon-edges.json).
-  if (slot.type === "post") PO.chain(slot.id, `${slot.date}T${slot.time}`)
+  // Past posts are not published: they do not join the chain (their look may be an old one).
+  if (slot.type === "post") PO.chain(past ? null : slot.id, `${slot.date}T${slot.time}`)
   G.deck(slot.id, PHOTO, PHOTO ? "photo" : null) // inner slides: a new layout each swipe, never the cover's background
   const f = slot.feature ? FEATURES[slot.feature] : null
   const v = Math.floor(w / 6) // variant index: changes each time a feature comes back
@@ -347,35 +347,35 @@ async function renderSlot(slot, browser) {
       // The three steps of a feature go out once; after that, a fresh title for it.
       KEY = `Tutorial ${f.name}: ${f.tutorial[0][1]}`
       if (used(KEY)) return renderSlot({ ...slot, kind: "feature-story" }, browser)
-      return { frames: f.tutorial.map(([img, heading, text], i) => G.storyStep({ n: i + 1, total: 3, heading, text, img: screen(img), featureName: f.name, photo: PHOTO })), caption: "" }
+      return { frames: f.tutorial.map(([img, heading, text], i) => PO.storyStep({ n: i + 1, total: 3, heading, text, img: screen(img), featureName: f.name, photo: PHOTO })), caption: "" }
     }
     case "feature-story": {
       const title = fresh(`titles.${slot.feature}`, f.titles, v + 1, FP.line)
       KEY = `${f.name}: ${FP.line(title)}`
-      return { frames: [G.storyPhone({ metaItems: [f.name, "SANDER", "Gratis"], title, img: screen(f.screen), photo: PHOTO })], caption: "" }
+      return { frames: [PO.storyPhone({ metaItems: [f.name, "SANDER", "Gratis"], title, img: screen(f.screen), photo: PHOTO })], caption: "" }
     }
     case "tonight": {
       const title = fresh("TONIGHT", TONIGHT, w, FP.line)
       KEY = `Venerdì sera: ${FP.line(title)}`
-      return { frames: [G.storyPhone({ metaItems: ["Venerdì sera", "Crea partita"], title, img: screen("crea"), photo: PHOTO })], caption: "" }
+      return { frames: [PO.storyPhone({ metaItems: ["Venerdì sera", "Crea partita"], title, img: screen("crea"), photo: PHOTO })], caption: "" }
     }
     case "weekend-fipav": {
       const inApp = slot.fipavInApp !== false
       const img = inApp ? await liveShot(browser, "/tournaments/fipav", "fipav") : screen("scopri")
-      return { frames: [G.storyList({ photo: PHOTO, metaItems: ["Calendario FIPAV", "Weekend"], title: ["Questo weekend", "si gioca"], rows: varied(slot.events, 4).map(fipavRow), img, note: inApp ? `${slot.total} tornei in Italia · tutti su SANDER` : `${slot.total} tornei in Italia · Fonte: FIPAV` })], caption: "" }
+      return { frames: [PO.storyList({ photo: PHOTO, metaItems: ["Calendario FIPAV", "Weekend"], title: ["Questo weekend", "si gioca"], rows: varied(slot.events, 4).map(fipavRow), img, note: inApp ? `${slot.total} tornei in Italia · tutti su SANDER` : `${slot.total} tornei in Italia · Fonte: FIPAV` })], caption: "" }
     }
     case "weekend-sander":
-      return { frames: [G.storyList({ photo: PHOTO, metaItems: ["Tornei SANDER", "Weekend"], title: ["Questo weekend", "si gioca"], rows: slot.tournaments.map(tourRow), img: await liveShot(browser, `/tournaments/${slot.tournaments[0].id}`, "torneo") })], caption: "" }
+      return { frames: [PO.storyList({ photo: PHOTO, metaItems: ["Tornei SANDER", "Weekend"], title: ["Questo weekend", "si gioca"], rows: slot.tournaments.map(tourRow), img: await liveShot(browser, `/tournaments/${slot.tournaments[0].id}`, "torneo") })], caption: "" }
     case "weekend-matches":
-      return { frames: [G.storyList({ photo: PHOTO, metaItems: ["Partite aperte", "Weekend"], title: ["Questo weekend", "si gioca"], rows: slot.matches.map(matchRow), img: screen("partite"), note: "Entra con un tap su SANDER" })], caption: "" }
+      return { frames: [PO.storyList({ photo: PHOTO, metaItems: ["Partite aperte", "Weekend"], title: ["Questo weekend", "si gioca"], rows: slot.matches.map(matchRow), img: screen("partite"), note: "Entra con un tap su SANDER" })], caption: "" }
     case "countdown": {
       const t = slot.tournament
-      return { frames: [G.storyCountdown({ photo: PHOTO, days: daysBetween(slot.from, t.date), name: t.name, sub: `${dayLabel(t.date)}${t.location ? ` · ${t.location}` : ""}`, img: await liveShot(browser, `/tournaments/${t.id}`, "torneo") })], caption: "" }
+      return { frames: [PO.storyCountdown({ photo: PHOTO, days: daysBetween(slot.from, t.date), name: t.name, sub: `${dayLabel(t.date)}${t.location ? ` · ${t.location}` : ""}`, img: await liveShot(browser, `/tournaments/${t.id}`, "torneo") })], caption: "" }
     }
     case "countdown-fipav": {
       const e = slot.event
       const inApp = slot.fipavInApp !== false
-      return { frames: [G.storyCountdown({ photo: PHOTO, days: daysBetween(slot.from, e.startDate), name: `${e.category} · ${e.city}`, sub: `${dayLabel(e.startDate.slice(0, 10))} · ${inApp ? "Calendario FIPAV su SANDER" : "Fonte: FIPAV"}`, source: "FIPAV", img: inApp ? await liveShot(browser, "/tournaments/fipav", "fipav") : screen("scopri") })], caption: "" }
+      return { frames: [PO.storyCountdown({ photo: PHOTO, days: daysBetween(slot.from, e.startDate), name: `${e.category} · ${e.city}`, sub: `${dayLabel(e.startDate.slice(0, 10))} · ${inApp ? "Calendario FIPAV su SANDER" : "Fonte: FIPAV"}`, source: "FIPAV", img: inApp ? await liveShot(browser, "/tournaments/fipav", "fipav") : screen("scopri") })], caption: "" }
     }
     default:
       throw new Error(`unknown kind ${slot.kind}`)

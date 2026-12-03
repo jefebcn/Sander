@@ -53,7 +53,7 @@ const FIT = `<script>window.__fit=()=>{document.querySelectorAll('[data-fit]').f
 /** Crumpled paper: soft folds lit from the top left, plus a fine grain. */
 const paper = (g) => {
   const light = g === "dark" ? 0.5 : 0.6
-  return `<div class="L" style="z-index:50;mix-blend-mode:${g === "dark" ? "screen" : "multiply"};opacity:${g === "dark" ? 0.16 : 0.5};background-image:url(&quot;data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1080' height='1350'><filter id='w'><feTurbulence type='fractalNoise' baseFrequency='.0045 .007' numOctaves='5' seed='${SEED}'/><feDiffuseLighting lighting-color='white' surfaceScale='9' diffuseConstant='${light + 0.6}'><feDistantLight azimuth='225' elevation='42'/></feDiffuseLighting></filter><rect width='100%' height='100%' filter='url(%23w)'/></svg>&quot;)"></div>
+  return `<div class="L" style="z-index:50;mix-blend-mode:${g === "dark" ? "screen" : "multiply"};opacity:${g === "dark" ? 0.16 : 0.5};background-image:url(&quot;data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1080' height='${PH}'><filter id='w'><feTurbulence type='fractalNoise' baseFrequency='.0045 .007' numOctaves='5' seed='${SEED}'/><feDiffuseLighting lighting-color='white' surfaceScale='9' diffuseConstant='${light + 0.6}'><feDistantLight azimuth='225' elevation='42'/></feDiffuseLighting></filter><rect width='100%' height='100%' filter='url(%23w)'/></svg>&quot;)"></div>
 <div class="L" style="z-index:51;opacity:.18;mix-blend-mode:overlay;background-image:url(&quot;data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>&quot;)"></div>`
 }
 
@@ -61,7 +61,7 @@ const paper = (g) => {
 const halo = (c, w) => [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].map(([x, y]) => `${(x * w).toFixed(1)}px ${(y * w).toFixed(1)}px 0 ${c}`).join(",")
 const page = (g, body) => {
   const G = GROUNDS[g]
-  return `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}</style></head><body style="background:${G.bg};color:${G.ink};--halo:${halo(G.bg, 6)};--halo-s:${halo(G.bg, 3)}">${body}${paper(g)}${FIT}</body></html>`
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}</style></head><body style="height:${PH}px;background:${G.bg};color:${G.ink};--halo:${halo(G.bg, 6)};--halo-s:${halo(G.bg, 3)}">${body}${paper(g)}${FIT}</body></html>`
 }
 
 /**
@@ -80,6 +80,7 @@ const page = (g, body) => {
  * square, so it still meets its neighbour.
  */
 const RW = 150
+let PH = 1350 // page height: 1350 for posts, 1920 for stories
 /** Seeded random numbers, so a re-render draws the same ribbon. */
 const rng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 const bez = (p0, c1, c2, p1, t) => { const u = 1 - t; return [0, 1].map((k) => u * u * u * p0[k] + 3 * u * u * t * c1[k] + 3 * u * t * t * c2[k] + t * t * t * p1[k]) }
@@ -106,15 +107,15 @@ const cost = (pts, keep, ends) => {
   for (const [x, y] of pts) {
     for (const [x0, y0, x1, y1, w] of keep) if (x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m) c += w
     const nearEnd = ends.some(([ex, ey]) => Math.hypot(x - ex, y - ey) < 160)
-    if (!nearEnd && (x < 60 || x > 1020 || y < 60 || y > 1290)) c += 50 // would look like an extra crossing
+    if (!nearEnd && (x < 60 || x > 1020 || y < 60 || y > PH - 60)) c += 50 // would look like an extra crossing
   }
   return c
 }
-const endpoint = (side, v) => ({ left: { p: [0, v], n: [1, 0] }, right: { p: [1080, v], n: [-1, 0] }, top: { p: [v, 0], n: [0, 1] }, bottom: { p: [v, 1350], n: [0, -1] } })[side]
+const endpoint = (side, v) => ({ left: { p: [0, v], n: [1, 0] }, right: { p: [1080, v], n: [-1, 0] }, top: { p: [v, 0], n: [0, 1] }, bottom: { p: [v, PH], n: [0, -1] } })[side]
 
 /** Joins the crossings two by two with smooth curves; the cheapest of many random tries wins. */
 function route(ends, layout, r) {
-  const { zones, keep } = ZONES[layout]
+  const { zones, keep } = typeof layout === "string" ? ZONES[layout] : layout
   let best = null
   for (let n = 0; n < 260; n++) {
     const e = [...ends].sort(() => r() - 0.5), segs = [], pts = []
@@ -147,7 +148,7 @@ const writeE = (all) => { try { mkdirSync(dirname(EDGES), { recursive: true }); 
 let CUR = null // { id, when } of the post being drawn
 let DECK = null // right-edge crossings of the last slide drawn, for the next slide
 /** render.mjs calls this before each post (any look), so the grid order counts every post. */
-export const chain = (id, when) => { CUR = { id, when }; DECK = null; const all = readE(); all[id] = { ...(all[id] ?? {}), when }; writeE(all) }
+export const chain = (id, when) => { DECK = null; if (!id) { CUR = null; return } CUR = { id, when }; const all = readE(); all[id] = { ...(all[id] ?? {}), when }; writeE(all) }
 /** A post that was not rendered after all leaves the chain. */
 export const unchain = (id) => { const all = readE(); delete all[id]; writeE(all) }
 
@@ -200,7 +201,7 @@ function slideEdges(layout) {
   if (ends.length % 2) { const h = hiddenEnd(layout, r); h ? ends.push(h) : ends.pop() }
   return { ends, r }
 }
-const ribbonSvg = (g, layout, { ends, r }) => ends.length < 2 ? "" : `<svg class="L" style="z-index:1" viewBox="0 0 1080 1350">${route(ends, layout, r).map((d) => `<path d="${d}" fill="none" stroke="${GROUNDS[g].rib}" stroke-width="${RW}" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}</svg>`
+const ribbonSvg = (g, layout, { ends, r }) => ends.length < 2 ? "" : `<svg class="L" style="z-index:1" viewBox="0 0 1080 ${PH}">${route(ends, layout, r).map((d) => `<path d="${d}" fill="none" stroke="${GROUNDS[g].rib}" stroke-width="${RW}" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}</svg>`
 const ribbon = (g, layout) => ribbonSvg(g, layout, coverEdges(layout))
 const slideRibbon = (g, layout) => ribbonSvg(g, layout, slideEdges(layout))
 
@@ -239,11 +240,12 @@ const label = (text, extra = "") => `<div class="si" style="position:absolute;le
 
 /** Curiosità: «Lo sapevi?», one huge number or word with its outline echo, photo blob, short text. */
 export function curiosita({ n, big, line, text, img, label: lab = "Curiosità", kicker = "Lo sapevi?" }) {
+  PH = 1350
   const g = TONE, G = GROUNDS[g]; SEED = seedOf(big + n)
   return page(g, `${ribbon(g, "curio")}
 ${blob(g, img, "right:60px;top:520px;width:480px;height:540px", { shape: n })}
 ${label(`${esc(lab)} · n. ${String(n).padStart(2, "0")}`)}
-<div data-fit="240" style="position:absolute;left:58px;right:60px;top:120px;z-index:10">${lines(kicker, 130, `color:${G.ink}`)}</div>
+<div data-fit="240" style="position:absolute;left:58px;right:200px;top:120px;z-index:10">${lines(kicker, 130, `color:${G.ink}`)}</div>
 <div data-fit="330" style="position:absolute;left:52px;right:60px;top:262px;z-index:10">${echo(big, 190, G.hi)}</div>
 <div data-fit="130" style="position:absolute;left:62px;width:450px;top:620px;z-index:10">${lines(line, 60, `color:${G.ink};white-space:normal`)}</div>
 <div class="p" style="position:absolute;left:64px;width:440px;top:770px;z-index:10;font-size:27px">${esc(text)}</div>
@@ -252,6 +254,7 @@ ${crest(g)}`)
 
 /** Modalità Scopri: photo blob on top, title in heavy italic, small info list, a curl on the right. */
 export function scopri({ title, kicker, info, img }) {
+  PH = 1350
   const g = TONE, G = GROUNDS[g]; SEED = seedOf(arr(title).join())
   return page(g, `${ribbon(g, "scopri")}
 ${blob(g, img, "left:150px;top:70px;width:800px;height:520px", { shape: 1 })}
@@ -264,6 +267,7 @@ ${crest(g)}`)
 
 /** FIPAV weekend: «Weekend da torneo» with its echo, the count, cities, the photo on the right. */
 export function fipav({ count, dates, cities, more, img, head = ["Weekend", "da torneo"] }) {
+  PH = 1350
   const g = TONE, G = GROUNDS[g]; SEED = seedOf(dates + count)
   return page(g, `${ribbon(g, "fipav")}
 ${blob(g, img, "right:70px;top:400px;width:440px;height:500px", { shape: 2 })}
@@ -277,10 +281,11 @@ ${crest(g)}`)
 
 /** Frasi da rete: the line huge in italic capitals, the punch line in the accent, a small photo on the left. */
 export function frase({ n, d, h, img }) {
+  PH = 1350
   const g = TONE, G = GROUNDS[g]; SEED = seedOf(arr(d).join() + n)
   return page(g, `${ribbon(g, "frase")}
 ${label(`Frasi da rete · n. ${String(n).padStart(2, "0")} · ogni giovedì`)}
-<div data-fit="560" style="position:absolute;left:58px;right:70px;top:140px;z-index:10">${lines(d, 160, `color:${G.ink}`)}<div style="height:30px"></div>${lines(h, 80, `color:${G.hi}`)}</div>
+<div data-fit="540" style="position:absolute;left:58px;right:70px;top:180px;z-index:10">${lines(d, 160, `color:${G.ink}`)}<div style="height:30px"></div>${lines(h, 80, `color:${G.hi}`)}</div>
 ${blob(g, img, "left:70px;top:740px;width:340px;height:340px", { shape: 0 })}
 ${crest(g)}`)
 }
@@ -289,12 +294,13 @@ ${crest(g)}`)
 
 /** Info slide (next ground): title with echo, numbered list, a small curl at the end. */
 export function infoPoster({ kicker, title, items, note, img }) {
+  PH = 1350
   const g = next(1), G = GROUNDS[g]; SEED = seedOf(arr(items).join())
   void img
   const many = arr(items).length > 3
   return page(g, `${slideRibbon(g, "info")}
 ${label(esc(kicker), `color:${G.hi}`)}
-<div data-fit="230" style="position:absolute;left:58px;right:60px;top:116px;z-index:10">${echo(title, 120, G.ink)}</div>
+<div data-fit="230" style="position:absolute;left:58px;right:200px;top:116px;z-index:10">${echo(title, 120, G.ink)}</div>
 <div style="position:absolute;left:64px;right:290px;top:${many ? 400 : 440}px;z-index:10">${arr(items).map((t, i) => `<div style="display:flex;gap:26px;align-items:baseline;padding:${many ? 18 : 30}px 0;border-top:3px solid ${G.ink}">
 <span class="H" style="font-size:${many ? 56 : 72}px;width:80px;color:${G.hi}">${i + 1}</span><span class="p" style="font-weight:700;font-size:${many ? 32 : 40}px">${esc(t)}</span></div>`).join("")}
 ${note ? `<div class="s" style="padding-top:20px;border-top:3px solid ${G.ink};font-size:21px;opacity:.8">${esc(note)}</div>` : ""}</div>
@@ -303,10 +309,83 @@ ${crest(g)}`)
 
 /** Closing slide (next-but-one ground): photo blob, title, «Scarica Sander · Link in bio». */
 export function ctaPoster({ title, img }) {
+  PH = 1350
   const g = next(2), G = GROUNDS[g]; SEED = seedOf(arr(title).join() + g)
   return page(g, `${slideRibbon(g, "cta")}
 ${blob(g, img, "left:70px;top:90px;width:560px;height:600px", { shape: 1 })}
 <div data-fit="270" style="position:absolute;left:58px;right:360px;top:750px;z-index:10">${lines(title, 120, `color:${G.ink}`)}</div>
 <div class="si" style="position:absolute;left:64px;top:1040px;z-index:10;font-size:30px;color:${G.hi}">Scarica Sander · app gratis · link in bio</div>
 ${crest(g)}`)
+}
+
+// ─── Stories (1080×1920) ─────────────────────────────────────────────────────
+// Same look as the posts (Alex, 03/12/2026: «anche le storie tutte nuove»): ground, free ribbon,
+// heavy italic, crest; instead of a photo the real app screen in a phone, so the free photos stay
+// for the posts. Instagram covers the top ~250 px and the bottom ~380 px: text stays between.
+
+const phone = (img, { left, top, width, rotate = 0 }) => img ? `<div style="position:absolute;left:${left}px;top:${top}px;width:${width}px;height:${Math.round(width * 2.1)}px;border-radius:${Math.round(width * 0.13)}px;background:#0b0b0c;padding:${Math.round(width * 0.035)}px;transform:rotate(${rotate}deg);box-shadow:0 34px 70px rgba(0,0,0,.4);z-index:5"><div style="width:100%;height:100%;border-radius:${Math.round(width * 0.1)}px;background:url(${img}) top center/cover"></div></div>` : ""
+const sCrest = (g) => `<img src="${LOGO}" style="position:absolute;right:56px;top:268px;height:120px;z-index:40;filter:${GROUNDS[g].logo}">`
+const sLabel = (text, extra = "") => `<div class="si" style="position:absolute;left:64px;top:282px;z-index:10;font-size:30px;${extra}">${text}</div>`
+const pill = (g, text = "Link in bio") => { const G = GROUNDS[g]; return `<div class="si" style="position:absolute;left:64px;top:1470px;z-index:12;font-size:34px;padding:16px 30px;border-radius:999px;background:${G.ink};color:${G.bg};text-shadow:none">${esc(text)} ↗</div>` }
+/** The story ground rotates by itself (seeded by the text), and the ribbon is free, ends hidden behind the phone. */
+const storyGround = (key) => TONE_NAMES[seedOf(key) % TONE_NAMES.length]
+function storyRibbon(g, lay, key) {
+  const r = rng(seedOf(key) * 17 + 3)
+  const left = pick(r, "left", 420, 1700, 1, lay.keep), right = pick(r, "right", 420, 1700, 1 + Math.floor(r() * 2), lay.keep)
+  const ends = [...left.map((v) => endpoint("left", v)), ...right.map((v) => endpoint("right", v))]
+  if (ends.length % 2) ends.push({ p: lay.hide, n: [Math.cos(r() * 6.28), Math.sin(r() * 6.28)], hidden: true })
+  return ribbonSvg(g, lay, { ends, r })
+}
+const SCREST = [900, 250, 1060, 400, 4], SLABEL = [40, 270, 760, 330, 0.5], SPILL = [40, 1450, 520, 1540, 6]
+
+/** A feature or «stasera» in the hand: title, two short lines, the app in a phone. */
+export function storyPhone({ metaItems, title, img }) {
+  PH = 1920; const key = arr(title).join(); const g = storyGround(key), G = GROUNDS[g]; SEED = seedOf(key)
+  const lay = { zones: [[80, 900, 500, 1400], [560, 760, 1000, 1700], [100, 1580, 1000, 1760]], keep: [SCREST, SLABEL, SPILL, [40, 340, 1040, 720, 8]], hide: [770, 1150] }
+  return page(g, `${storyRibbon(g, lay, key)}
+${sLabel(esc(metaItems.join(" · ")), `color:${G.hi}`)}
+<div data-fit="380" style="position:absolute;left:58px;right:60px;top:350px;z-index:10">${lines([title[0]], 150, `color:${G.ink}`)}${echo([title[1] ?? ""], 130, G.hi)}</div>
+${phone(img, { left: 560, top: 760, width: 420, rotate: 6 })}
+${pill(g)}${sCrest(g)}`)
+}
+
+/** Tutorial step: the giant number with its echo, the step, the screen in a phone. */
+export function storyStep({ n, total, heading, text, img, featureName }) {
+  PH = 1920; const key = `${featureName}${n}`; const g = TONE_NAMES[(n - 1) % 3], G = GROUNDS[g]; SEED = seedOf(key)
+  const lay = { zones: [[60, 1000, 380, 1420], [700, 800, 1040, 1700]], keep: [SCREST, SLABEL, SPILL, [40, 340, 1040, 760, 8]], hide: [560, 1180] }
+  return page(g, `${storyRibbon(g, lay, key)}
+${sLabel(`Tutorial · ${esc(featureName)} · ${n}/${total}`, `color:${G.hi}`)}
+<div style="position:absolute;left:52px;top:330px;z-index:10;display:flex;gap:6px"><div class="H" style="font-size:330px;line-height:.82;color:${G.hi}">${n}</div><div class="H O" style="font-size:330px;line-height:.82;color:transparent;-webkit-text-stroke-color:${G.hi}">${n}</div></div>
+<div data-fit="300" style="position:absolute;left:64px;right:60px;top:620px;z-index:10">${lines([heading], 84, `color:${G.ink};white-space:normal`)}<div class="p" style="font-size:34px;margin-top:14px">${esc(text)}</div></div>
+${phone(img, { left: 340, top: 900, width: 400, rotate: n % 2 ? 5 : -5 })}
+${pill(g, n === total ? "Link in bio" : "Avanti")}${sCrest(g)}`)
+}
+
+/** This weekend: a list of tournaments or matches, scoreboard style. */
+export function storyList({ metaItems, title, rows, note, img }) {
+  PH = 1920; void img; const key = arr(title).join() + (rows?.[0]?.title ?? ""); const g = storyGround(key), G = GROUNDS[g]; SEED = seedOf(key)
+  const lay = { zones: [[100, 1580, 1000, 1760], [700, 1300, 1040, 1440]], keep: [SCREST, SLABEL, SPILL, [40, 340, 1040, 1300, 8], [40, 1300, 700, 1440, 4]], hide: [880, 1520] }
+  const row = (x) => `<div style="display:flex;gap:26px;align-items:center;padding:22px 0;border-top:3px solid ${G.ink}">
+<div style="width:120px;text-align:center"><div class="H" style="font-size:66px;line-height:.9;color:${G.hi}">${esc(x.badge)}</div><div class="s" style="font-size:22px">${esc(x.badgeSub ?? "")}</div></div>
+<div style="flex:1;min-width:0"><div class="si" style="font-size:36px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.title)}</div><div class="p" style="font-size:28px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.sub ?? "")}</div></div></div>`
+  return page(g, `${storyRibbon(g, lay, key)}
+${sLabel(esc(metaItems.join(" · ")), `color:${G.hi}`)}
+<div data-fit="300" style="position:absolute;left:58px;right:60px;top:350px;z-index:10">${lines([title[0]], 130, `color:${G.ink}`)}${echo([title[1] ?? ""], 110, G.hi)}</div>
+<div style="position:absolute;left:64px;right:64px;top:700px;z-index:10">${arr(rows).slice(0, 4).map(row).join("")}<div style="border-top:3px solid ${G.ink}"></div></div>
+${note ? `<div class="s" style="position:absolute;left:64px;width:620px;top:1320px;z-index:10;font-size:26px;line-height:1.3">${esc(note)}</div>` : ""}
+${pill(g)}${sCrest(g)}`)
+}
+
+/** Countdown: the days to the tournament, huge, with the echo. */
+export function storyCountdown({ days, name, sub, source = "SANDER" }) {
+  PH = 1920; const key = `${name}${days}`; const g = storyGround(key), G = GROUNDS[g]; SEED = seedOf(key)
+  const big = days <= 0 ? "Oggi" : days === 1 ? "Domani" : String(days)
+  const lay = { zones: [[600, 600, 1040, 1100], [100, 1580, 1000, 1760]], keep: [SCREST, SLABEL, SPILL, [40, 340, 760, 1100, 8], [40, 1100, 1040, 1420, 8]], hide: [880, 860] }
+  return page(g, `${storyRibbon(g, lay, key)}
+${sLabel(`Prossimo torneo · ${esc(source)}`, `color:${G.hi}`)}
+<div data-fit="620" style="position:absolute;left:52px;right:300px;top:350px;z-index:10">${days > 1 ? `${lines([big], 520, `color:${G.hi};line-height:.8`)}<div class="H O" style="font-size:520px;line-height:.8;color:transparent;-webkit-text-stroke-color:${G.hi}">${esc(big)}</div>` : lines([big], 230, `color:${G.hi}`)}</div>
+${days > 1 ? `<div class="H" style="position:absolute;left:62px;top:1010px;font-size:80px;z-index:10;color:${G.ink}">giorni al via</div>` : ""}
+<div data-fit="170" style="position:absolute;left:58px;right:60px;top:1130px;z-index:10">${lines([name], 96, `color:${G.ink};white-space:normal`)}</div>
+<div class="si" style="position:absolute;left:64px;right:60px;top:1330px;z-index:10;font-size:30px">${esc(sub)}</div>
+${pill(g)}${sCrest(g)}`)
 }
