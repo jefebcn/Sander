@@ -10,7 +10,7 @@
  * slides take the next ones, so a carousel never shows the same ground twice in a row.
  * Posts are 1080×1350.
  */
-import { readFileSync } from "fs"
+import { readFileSync, writeFileSync, mkdirSync } from "fs"
 import { join, dirname } from "path"
 import { fileURLToPath } from "url"
 
@@ -40,11 +40,11 @@ const CSS = `
 @font-face{font-family:Arc;src:url(${font("Archivo.woff2")});font-style:normal;font-weight:100 900;font-stretch:62% 125%}
 *{margin:0;padding:0;box-sizing:border-box}
 body{width:1080px;height:1350px;overflow:hidden;position:relative;font-family:Arc,sans-serif}
-.H{font-style:italic;font-weight:900;font-stretch:100%;text-transform:uppercase;line-height:.86;letter-spacing:-.015em;white-space:nowrap}
+.H{text-shadow:var(--halo);font-style:italic;font-weight:900;font-stretch:100%;text-transform:uppercase;line-height:.86;letter-spacing:-.015em;white-space:nowrap}
 .O{-webkit-text-stroke-width:3px}
-.s{font-weight:700;font-size:24px;letter-spacing:.04em;text-transform:uppercase;line-height:1.2}
-.si{font-style:italic;font-weight:800;font-size:26px;text-transform:uppercase;line-height:1.1}
-.p{font-weight:500;font-size:30px;line-height:1.3}
+.s{text-shadow:var(--halo-s);font-weight:700;font-size:24px;letter-spacing:.04em;text-transform:uppercase;line-height:1.2}
+.si{text-shadow:var(--halo-s);font-style:italic;font-weight:800;font-size:26px;text-transform:uppercase;line-height:1.1}
+.p{text-shadow:var(--halo-s);font-weight:500;font-size:30px;line-height:1.3}
 .L{position:absolute;inset:0;pointer-events:none}
 `
 // Shrinks the headlines in a [data-fit] box until they fit its width and its max height.
@@ -57,82 +57,147 @@ const paper = (g) => {
 <div class="L" style="z-index:51;opacity:.18;mix-blend-mode:overlay;background-image:url(&quot;data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>&quot;)"></div>`
 }
 
+/** A solid outline in the ground colour around the letters (8 directions). */
+const halo = (c, w) => [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].map(([x, y]) => `${(x * w).toFixed(1)}px ${(y * w).toFixed(1)}px 0 ${c}`).join(",")
 const page = (g, body) => {
   const G = GROUNDS[g]
-  return `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}</style></head><body style="background:${G.bg};color:${G.ink}">${body}${paper(g)}${FIT}</body></html>`
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}</style></head><body style="background:${G.bg};color:${G.ink};--halo:${halo(G.bg, 6)};--halo-s:${halo(G.bg, 3)}">${body}${paper(g)}${FIT}</body></html>`
 }
 
 /**
- * The ribbon, one thick stroke with round ends, in page coordinates (1080×1350).
- * It always crosses the left and right edges flat at the same height (PORT), so two posts
- * side by side in the profile grid join into one ribbon, whatever the order (Alex, 03/12/2026:
- * «le linee che si connettono da post a post»). It also runs along the bottom band under the
- * footer and the crest, and loops up into the page in the middle, a different loop per format.
- * Carousel slides use the same ports, so the ribbon also runs on when you swipe.
- * The grid crops 34 px off each side (3:4): the ribbon is flat there, so it still meets.
+ * The ribbon (Alex, 03/12/2026, from the PARIS-style moodboard): one fluid line that runs
+ * through the whole profile grid, entering and leaving each post at random points on any side.
+ *
+ * In the profile grid the post published right after another sits on its left, and the post
+ * published three later sits right above it; this stays true when the grid shifts, except at
+ * the end of a row. So each post inherits where the ribbon crosses its right edge (from the
+ * previous post's left edge) and its bottom edge (from the top edge of the post three back),
+ * and picks new random crossings on its left and top edges for the posts still to come.
+ * Inside the post the crossings are joined in random pairs by smooth curves that keep
+ * clear of the text where they can. Crossings are saved in work/ribbon-edges.json.
+ * Carousel slides continue the cover: each slide's left edge takes the slide before's right edge.
+ * The grid crops 34 px off each side (3:4): on left and right the ribbon leaves the edge
+ * square, so it still meets its neighbour.
  */
-const PORT = 1215, RW = 150
+const RW = 150
 /** Seeded random numbers, so a re-render draws the same ribbon. */
 const rng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
-/**
- * A free ribbon (Alex, 03/12/2026: «non devono seguire una logica, solo connettersi fra i lati»):
- * it enters flat at PORT on the left, wanders through 2–4 random points picked in the free
- * zones of the layout (behind the photo, empty corners, the bottom band), in any order, so it
- * can loop back on itself, then leaves flat at PORT on the right. Smoothed with Catmull-Rom.
- */
 const bez = (p0, c1, c2, p1, t) => { const u = 1 - t; return [0, 1].map((k) => u * u * u * p0[k] + 3 * u * u * t * c1[k] + 3 * u * t * t * c2[k] + t * t * t * p1[k]) }
-const oneRibbon = (zones, r) => {
-  const pts = [[-260, PORT], [-80, PORT], [60, PORT]]
-  const k = 2 + Math.floor(r() * 3)
-  let last = -1
-  for (let i = 0; i < k; i++) {
-    let z = Math.floor(r() * zones.length); if (z === last && zones.length > 1) z = (z + 1) % zones.length; last = z
-    const [x0, y0, x1, y1] = zones[z], prev = pts[pts.length - 1]
-    // points at least 260 px apart, so the curve sweeps instead of making elbows
-    let p = null
-    for (let tries = 0; tries < 12; tries++) { p = [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)]; if (Math.hypot(p[0] - prev[0], p[1] - prev[1]) >= 260) break }
-    pts.push(p)
-  }
-  pts.push([1020, PORT], [1160, PORT], [1340, PORT])
-  const segs = []
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)]
-    segs.push([p1, [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6], p2])
-  }
-  return segs
-}
-/** True when the ribbon (half width + a margin) touches one of the text boxes. */
-const hits = (segs, keep) => segs.some((sg) => {
-  for (let t = 0; t <= 1; t += 1 / 30) {
-    const [x, y] = bez(...sg, t), m = RW / 2 + 10
-    if (keep.some(([x0, y0, x1, y1]) => x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m)) return true
-  }
-  return false
-})
-/** Tries random ribbons until one keeps clear of the text (Alex wants the text readable). */
-const freeRibbon = ({ zones, keep }, seed) => {
-  const r = rng(seed * 7919)
-  // Keep up to 12 clear candidates, then pick one that really travels up the page (span ≥ 380 px).
-  const ok = []
-  for (let n = 0; n < 600 && ok.length < 12; n++) { const c = oneRibbon(zones, r); if (!hits(c, keep)) ok.push(c) }
-  const top = (c) => Math.min(...c.flatMap((sg) => sg.map((p) => p[1])))
-  const tall = ok.filter((c) => PORT - top(c) >= 380)
-  let segs = tall.length ? tall[Math.floor(r() * tall.length)] : ok.sort((a, b) => top(a) - top(b))[0]
-  segs ??= oneRibbon([[200, 1200, 900, 1230]], r)
-  return segs.reduce((d, [, c1, c2, p], i) => d + ` C${c1.map(Math.round)} ${c2.map(Math.round)} ${p.map(Math.round)}`, `M${segs[0][0]}`)
-}
-// Per layout: free zones [x0, y0, x1, y1] where the ribbon's random points fall, and the text
-// boxes it must keep clear of (crest and footer included). The ribbon may pass behind the photo.
-const CREST = [900, 30, 1060, 180], LABEL = [40, 40, 820, 100]
+
+// Per layout: free zones [x0, y0, x1, y1] where a curve may bend, and the text boxes it should
+// keep clear of, each with a weight (headlines count more than small labels).
+const CREST = [900, 30, 1060, 180, 4], LABEL = [40, 40, 720, 100, 0.4]
 const ZONES = {
-  curio: { zones: [[560, 540, 1020, 1060], [700, 260, 1030, 470], [60, 1130, 1020, 1300], [700, 1100, 1040, 1300]], keep: [CREST, LABEL, [40, 110, 820, 240], [40, 250, 640, 590], [40, 600, 520, 1070]] },
-  scopri: { zones: [[150, 70, 950, 590], [700, 1000, 1030, 1110], [60, 1150, 1020, 1300]], keep: [CREST, [40, 620, 1040, 975], [40, 980, 640, 1110], [20, 540, 80, 1010]] },
-  fipav: { zones: [[640, 400, 1010, 900], [860, 220, 1030, 380], [620, 920, 1030, 1110], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 100, 800, 370], [40, 430, 620, 740], [40, 720, 480, 860], [40, 860, 560, 1010]] },
-  frase: { zones: [[70, 740, 410, 1080], [480, 760, 1030, 1110], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 130, 1050, 700]] },
-  info: { zones: [[60, 1120, 1020, 1300], [840, 230, 1030, 1300]], keep: [CREST, LABEL, [40, 100, 820, 360], [40, 380, 790, 1080]] },
-  cta: { zones: [[70, 90, 630, 690], [700, 200, 1030, 700], [840, 700, 1030, 1300], [60, 1150, 1020, 1300]], keep: [CREST, [40, 740, 720, 1030], [40, 1030, 800, 1085]] },
+  curio: { zones: [[560, 540, 1020, 1060], [700, 260, 1030, 470], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 110, 820, 240, 8], [40, 250, 640, 590, 8], [40, 600, 520, 760, 5], [40, 760, 520, 1070, 3]] },
+  scopri: { zones: [[150, 70, 950, 590], [700, 1000, 1030, 1110], [60, 1150, 1020, 1300]], keep: [CREST, [40, 620, 1040, 975, 8], [40, 980, 640, 1110, 3], [20, 540, 80, 1010, 0.4]] },
+  fipav: { zones: [[640, 400, 1010, 900], [860, 220, 1030, 380], [620, 920, 1030, 1110], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 100, 800, 370, 8], [40, 430, 620, 740, 8], [40, 720, 480, 860, 8], [40, 860, 560, 1010, 3]] },
+  frase: { zones: [[70, 740, 410, 1080], [480, 760, 1030, 1110], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 130, 1050, 700, 8]] },
+  info: { zones: [[60, 1120, 1020, 1300], [840, 230, 1030, 1300]], keep: [CREST, LABEL, [40, 100, 820, 360, 8], [40, 380, 790, 1080, 5]] },
+  cta: { zones: [[70, 90, 630, 690], [700, 200, 1030, 700], [840, 700, 1030, 1300], [60, 1150, 1020, 1300]], keep: [CREST, [40, 740, 720, 1030, 8], [40, 1030, 800, 1085, 3]] },
 }
-const ribbon = (g, zone, { z = 1 } = {}) => `<svg class="L" style="z-index:${z}" viewBox="0 0 1080 1350"><path d="${freeRibbon(ZONES[zone], SEED)}" fill="none" stroke="${GROUNDS[g].rib}" stroke-width="${RW}" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+
+/** Cost of a set of sampled points: text covered (weighted) and wandering out of the page. */
+const cost = (pts, keep, ends) => {
+  const m = RW / 2 + 6
+  let c = 0
+  for (const [x, y] of pts) {
+    for (const [x0, y0, x1, y1, w] of keep) if (x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m) c += w
+    const nearEnd = ends.some(([ex, ey]) => Math.hypot(x - ex, y - ey) < 160)
+    if (!nearEnd && (x < 60 || x > 1020 || y < 60 || y > 1290)) c += 50 // would look like an extra crossing
+  }
+  return c
+}
+const endpoint = (side, v) => ({ left: { p: [0, v], n: [1, 0] }, right: { p: [1080, v], n: [-1, 0] }, top: { p: [v, 0], n: [0, 1] }, bottom: { p: [v, 1350], n: [0, -1] } })[side]
+
+/** Joins the crossings two by two with smooth curves; the cheapest of many random tries wins. */
+function route(ends, layout, r) {
+  const { zones, keep } = ZONES[layout]
+  let best = null
+  for (let n = 0; n < 260; n++) {
+    const e = [...ends].sort(() => r() - 0.5), segs = [], pts = []
+    for (let i = 0; i + 1 < e.length; i += 2) {
+      const A = e[i], B = e[i + 1], L1 = 300 + r() * 380, L2 = 300 + r() * 380
+      const a1 = [A.p[0] + A.n[0] * L1, A.p[1] + A.n[1] * L1], b1 = [B.p[0] + B.n[0] * L2, B.p[1] + B.n[1] * L2]
+      let parts
+      if (r() < 0.45) {
+        const [x0, y0, x1, y1] = zones[Math.floor(r() * zones.length)]
+        const W = [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)], ang = Math.atan2(B.p[1] - A.p[1], B.p[0] - A.p[0]) + (r() - 0.5) * 2.2, k = 200 + r() * 220
+        const D = [Math.cos(ang) * k, Math.sin(ang) * k]
+        parts = [[A.p, a1, [W[0] - D[0], W[1] - D[1]], W], [W, [W[0] + D[0], W[1] + D[1]], b1, B.p]]
+      } else parts = [[A.p, a1, b1, B.p]]
+      segs.push({ A, B, parts })
+      for (const sg of parts) for (let t = 0; t <= 1; t += 1 / 28) pts.push(bez(...sg, t))
+    }
+    const c = cost(pts, keep, ends.map((x) => x.p)) + r() * 0.5
+    if (!best || c < best.c) best = { c, segs }
+  }
+  return best.segs.map(({ A, B, parts }) => {
+    const out = (E) => [E.p[0] - E.n[0] * 140, E.p[1] - E.n[1] * 140]
+    return `M${out(A).map(Math.round)} L${A.p.map(Math.round)} ` + parts.map(([, c1, c2, p]) => `C${c1.map(Math.round)} ${c2.map(Math.round)} ${p.map(Math.round)}`).join(" ") + ` L${out(B).map(Math.round)}`
+  })
+}
+
+// ─── Crossings saved across posts ────────────────────────────────────────────
+const EDGES = process.env.RIBBON_EDGES || join(KIT, "work", "ribbon-edges.json")
+const readE = () => { try { return JSON.parse(readFileSync(EDGES, "utf8")) } catch { return {} } }
+const writeE = (all) => { try { mkdirSync(dirname(EDGES), { recursive: true }); writeFileSync(EDGES, JSON.stringify(all, null, 1)) } catch { /* preview runs */ } }
+let CUR = null // { id, when } of the post being drawn
+let DECK = null // right-edge crossings of the last slide drawn, for the next slide
+/** render.mjs calls this before each post (any look), so the grid order counts every post. */
+export const chain = (id, when) => { CUR = { id, when }; DECK = null; const all = readE(); all[id] = { ...(all[id] ?? {}), when }; writeE(all) }
+/** A post that was not rendered after all leaves the chain. */
+export const unchain = (id) => { const all = readE(); delete all[id]; writeE(all) }
+
+/** Random crossings on one side: 0, 1 or 2 points in [lo, hi], at least 260 px apart, avoiding the text near that side. */
+function pick(r, side, lo, hi, count, keep) {
+  const out = []
+  for (let k = 0; k < count; k++) {
+    let bestV = null, bestC = Infinity
+    for (let t = 0; t < 24; t++) {
+      const v = Math.round(lo + r() * (hi - lo))
+      if (out.some((o) => Math.abs(o - v) < 260)) continue
+      const E = endpoint(side, v), pts = [0, 60, 120, 180].map((d) => [E.p[0] + E.n[0] * d, E.p[1] + E.n[1] * d])
+      const c = cost(pts, keep, [E.p]) + r() * 0.3
+      if (c < bestC) { bestC = c; bestV = v }
+    }
+    if (bestV !== null) out.push(bestV)
+  }
+  return out
+}
+const TOP_OK = new Set(["scopri"])
+const count = (r) => { const x = r(); return x < 0.38 ? 0 : x < 0.95 ? 1 : 2 }
+
+/** Crossings of a cover: right and bottom inherited from the grid, left and top new. */
+function coverEdges(layout) {
+  const all = readE(), id = CUR?.id ?? `preview-${SEED}`, when = CUR?.when ?? ""
+  const before = Object.entries(all).filter(([k, v]) => k !== id && v.when && v.when < when).sort((a, b) => (a[1].when < b[1].when ? 1 : -1))
+  const right = before[0]?.[1].left ?? [], bottom = before[2]?.[1].top ?? []
+  const r = rng(seedOf(id) * 131 + SEED), keep = ZONES[layout].keep
+  // A top crossing runs down into this post's own top: only where the photo is on top (Scopri),
+  // never through a headline. The others link upward through their bottom edge instead.
+  let nl = count(r), nt = TOP_OK.has(layout) ? count(r) : 0
+  if ((right.length + bottom.length + nl + nt) % 2) nl < 2 ? nl++ : nl--
+  if (right.length + bottom.length + nl + nt === 0) nl = 2
+  const left = pick(r, "left", 230, 1240, nl, keep), top = pick(r, "top", 200, 860, nt, keep)
+  // a side can come out short: keep the number of ends even
+  if ((left.length + top.length + right.length + bottom.length) % 2) (left.length ? left : top.length ? top : left).length ? (left.length ? left.pop() : top.pop()) : left.push(...pick(r, "left", 230, 1240, 1, keep))
+  if (CUR) { all[id] = { when, left, top, right, bottom }; writeE(all) }
+  DECK = right
+  return { ends: [...left.map((v) => endpoint("left", v)), ...top.map((v) => endpoint("top", v)), ...right.map((v) => endpoint("right", v)), ...bottom.map((v) => endpoint("bottom", v))], r }
+}
+/** Crossings of an inner slide: left = the previous slide's right, right new. */
+function slideEdges(layout) {
+  const r = rng(seedOf((CUR?.id ?? "p") + layout) + SEED), keep = ZONES[layout].keep
+  const left = DECK ?? []
+  let nr = left.length % 2 ? 1 : (left.length ? 2 * Math.floor(r() * 1.5) : 2)
+  const right = pick(r, "right", 230, 1240, nr, keep)
+  if ((left.length + right.length) % 2) right.pop()
+  DECK = right
+  return { ends: [...left.map((v) => endpoint("left", v)), ...right.map((v) => endpoint("right", v))], r }
+}
+const ribbonSvg = (g, layout, { ends, r }) => ends.length < 2 ? "" : `<svg class="L" style="z-index:1" viewBox="0 0 1080 1350">${route(ends, layout, r).map((d) => `<path d="${d}" fill="none" stroke="${GROUNDS[g].rib}" stroke-width="${RW}" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}</svg>`
+const ribbon = (g, layout) => ribbonSvg(g, layout, coverEdges(layout))
+const slideRibbon = (g, layout) => ribbonSvg(g, layout, slideEdges(layout))
 
 /** The photo cut into a soft blob, with a thin contour slightly off the edge. */
 const BLOBS = [
@@ -222,7 +287,7 @@ export function infoPoster({ kicker, title, items, note, img }) {
   const g = next(1), G = GROUNDS[g]; SEED = seedOf(arr(items).join())
   void img
   const many = arr(items).length > 3
-  return page(g, `${ribbon(g, "info")}
+  return page(g, `${slideRibbon(g, "info")}
 ${label(esc(kicker), `color:${G.hi}`)}
 <div data-fit="230" style="position:absolute;left:58px;right:60px;top:116px;z-index:10">${echo(title, 120, G.ink)}</div>
 <div style="position:absolute;left:64px;right:290px;top:${many ? 400 : 440}px;z-index:10">${arr(items).map((t, i) => `<div style="display:flex;gap:26px;align-items:baseline;padding:${many ? 18 : 30}px 0;border-top:3px solid ${G.ink}">
@@ -234,7 +299,7 @@ ${crest(g)}`)
 /** Closing slide (next-but-one ground): photo blob, title, «Scarica Sander · Link in bio». */
 export function ctaPoster({ title, img }) {
   const g = next(2), G = GROUNDS[g]; SEED = seedOf(arr(title).join() + g)
-  return page(g, `${ribbon(g, "cta")}
+  return page(g, `${slideRibbon(g, "cta")}
 ${blob(g, img, "left:70px;top:90px;width:560px;height:600px", { shape: 1 })}
 <div data-fit="270" style="position:absolute;left:58px;right:360px;top:750px;z-index:10">${lines(title, 120, `color:${G.ink}`)}</div>
 <div class="si" style="position:absolute;left:64px;top:1040px;z-index:10;font-size:30px;color:${G.hi}">Scarica Sander · app gratis · link in bio</div>

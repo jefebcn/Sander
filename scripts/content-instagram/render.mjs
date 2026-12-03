@@ -233,6 +233,8 @@ async function renderSlot(slot, browser) {
   PHOTO = existsSync(newPhoto) ? b64(newPhoto, "image/jpeg") : (past ? null : await aiPhoto(slot.id, slot.type === "story" ? "story" : "post")) ?? (slot.photo ? photoUrl(slot.photo) : null)
   // Poster photo tone: warm, teal, natural or black and white, never the same on two posts in a row.
   PO.tone(PO.TONE_NAMES[(w * 5 + ({ lun: 0, mer: 1, gio: 2, ven: 3, dom: 4 }[slot.day] ?? 0)) % PO.TONE_NAMES.length])
+  // Wave ribbon: every post joins the grid chain in publishing order (wave.mjs, work/ribbon-edges.json).
+  if (slot.type === "post") PO.chain(slot.id, `${slot.date}T${slot.time}`)
   G.deck(slot.id, PHOTO, PHOTO ? "photo" : null) // inner slides: a new layout each swipe, never the cover's background
   const f = slot.feature ? FEATURES[slot.feature] : null
   const v = Math.floor(w / 6) // variant index: changes each time a feature comes back
@@ -386,12 +388,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const shot = await browser.newPage()
   const captions = {}
   const skipped = []
-  for (const slot of plan.slots) {
+  // In publishing order: each post's ribbon continues the one of the post published before it.
+  for (const slot of [...plan.slots].sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))) {
     KEY = ""
     let out
     try { out = await renderSlot(slot, browser) } catch (e) {
       if (!(e instanceof NothingNew)) throw e
       skipped.push({ id: slot.id, list: e.message })
+      if (slot.type === "post") PO.unchain(slot.id)
       console.error(`[render] ${slot.id} ${slot.kind}: niente di nuovo in ${e.message}, saltato`)
       continue
     }
