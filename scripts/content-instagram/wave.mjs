@@ -159,7 +159,7 @@ export const chain = (id, when) => { DECK = null; if (!id) { CUR = null; return 
 export const unchain = (id) => { const all = readE(); delete all[id]; writeE(all) }
 
 /** Random crossings on one side: 0, 1 or 2 points in [lo, hi], at least 260 px apart, avoiding the text near that side. */
-function pick(r, side, lo, hi, count, keep) {
+function pick(r, side, lo, hi, count, keep, force = false) {
   const out = []
   for (let k = 0; k < count; k++) {
     let bestV = null, bestC = Infinity
@@ -170,7 +170,7 @@ function pick(r, side, lo, hi, count, keep) {
       const c = cost(pts, keep, [E.p]) + r() * 0.3
       if (c < bestC) { bestC = c; bestV = v }
     }
-    if (bestV !== null && bestC < 4) out.push(bestV) // no clean spot on this side: one crossing fewer
+    if (bestV !== null && (bestC < 4 || (force && !out.length))) out.push(bestV) // no clean spot: one crossing fewer (never none when forced)
   }
   return out
 }
@@ -188,12 +188,11 @@ function edgesOf(id, when, layout, all) {
   const r = rng(seedOf(id) * 131 + 7), keep = ZONES[layout].keep
   // A top crossing runs down into this post's own top: only where the photo is on top (Scopri),
   // never through a headline. The others link upward through their bottom edge instead.
-  let nl = count(r), nt = TOP_OK.has(layout) ? count(r) : 0
-  if (right.length + bottom.length + nl + nt === 0) nl = 1
-  const left = pick(r, "left", 230, 1240, nl, keep), top = pick(r, "top", 200, 860, nt, keep)
-  let lft = left
-  if (!left.length && !top.length && !right.length && !bottom.length) lft = pick(r, "left", 230, 1240, 1, keep)
-  return { when, left: lft, top, right, bottom }
+  // Every post hands the ribbon on to its left neighbour (Alex, 05/12/2026: side by side, every post joins the next).
+  const nl = r() < 0.85 ? 1 : 2, nt = TOP_OK.has(layout) ? count(r) : 0
+  // Left crossings sit below every headline (y ≥ 760), so the next post can take them on its right.
+  const left = pick(r, "left", 760, 1240, nl, keep, true), top = pick(r, "top", 200, 860, nt, keep)
+  return { when, left, top, right, bottom }
 }
 
 /** Kind of post → its wave layout (the others carry no ribbon). */
