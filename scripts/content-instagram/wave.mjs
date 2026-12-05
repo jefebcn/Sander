@@ -92,7 +92,7 @@ const CREST = [900, 30, 1060, 180, 4], LABEL = [40, 40, 720, 100, 0.4]
 const PHOTO_AT = { curio: [800, 790], scopri: [550, 330], fipav: [790, 650], frase: [240, 910], cta: [350, 390] }
 const hiddenEnd = (layout, r) => PHOTO_AT[layout] && { p: PHOTO_AT[layout], n: [Math.cos(r() * 6.28), Math.sin(r() * 6.28)], hidden: true }
 const ZONES = {
-  curio: { zones: [[560, 540, 1020, 1060], [700, 260, 1030, 470], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 110, 820, 240, 8], [40, 250, 640, 590, 8], [40, 600, 520, 760, 8], [40, 760, 520, 1070, 8]] },
+  curio: { zones: [[560, 540, 1020, 1060], [880, 300, 1030, 520], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 110, 820, 240, 8], [40, 250, 870, 590, 8], [40, 600, 520, 760, 8], [40, 760, 520, 1070, 8]] },
   scopri: { zones: [[150, 70, 950, 590], [700, 1000, 1030, 1110], [60, 1150, 1020, 1300]], keep: [CREST, [40, 620, 1040, 975, 8], [40, 980, 640, 1110, 6], [20, 540, 80, 1010, 0.4]] },
   fipav: { zones: [[640, 400, 1010, 900], [860, 220, 1030, 380], [620, 920, 1030, 1110], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 100, 800, 370, 8], [40, 430, 620, 740, 8], [40, 720, 480, 860, 8], [40, 860, 560, 1010, 6]] },
   frase: { zones: [[70, 740, 410, 1080], [480, 760, 1030, 1110], [60, 1130, 1020, 1300]], keep: [CREST, LABEL, [40, 130, 1050, 700, 8]] },
@@ -113,26 +113,62 @@ const cost = (pts, keep, ends) => {
 }
 const endpoint = (side, v) => ({ left: { p: [0, v], n: [1, 0] }, right: { p: [1080, v], n: [-1, 0] }, top: { p: [v, 0], n: [0, 1] }, bottom: { p: [v, PH], n: [0, -1] } })[side]
 
+/** How dull a stretch of ribbon looks (Alex, 05/12/2026: curves, soft and flowing, never straight bars):
+ * nearly straight, nearly flat, or lying along the bottom edge all cost, a sweep through the post is free. */
+function flat({ A, B, parts }) {
+  if (A.hidden || B.hidden) return 0
+  const pts = parts.flatMap((sg) => Array.from({ length: 21 }, (_, i) => bez(...sg, i / 20)))
+  let len = 0
+  for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])
+  const chord = Math.hypot(B.p[0] - A.p[0], B.p[1] - A.p[1]) || 1
+  const ys = pts.map((q) => q[1]), spread = Math.max(...ys) - Math.min(...ys)
+  const low = pts.filter((q) => q[1] > PH - 230).length / pts.length
+  return 14 * Math.max(0, 1 - (len / chord - 1) / 0.5) + 12 * Math.max(0, 1 - spread / 560) + 10 * low
+}
+
+/** Times the ribbon crosses itself (Alex: elaborate, but without too many knots). */
+function knots(segs) {
+  const L = segs.map(({ parts }) => parts.flatMap((sg) => Array.from({ length: 17 }, (_, i) => bez(...sg, i / 16))))
+  const hit = (p, q, a, b) => { const d = (x, y, z) => (y[0] - x[0]) * (z[1] - x[1]) - (y[1] - x[1]) * (z[0] - x[0]); return d(p, q, a) * d(p, q, b) < 0 && d(a, b, p) * d(a, b, q) < 0 }
+  let n = 0
+  for (let s1 = 0; s1 < L.length; s1++) for (let s2 = s1; s2 < L.length; s2++) {
+    const P = L[s1], Q = L[s2]
+    for (let i = 1; i < P.length; i++) for (let j = s1 === s2 ? i + 2 : 1; j < Q.length; j++) if (hit(P[i - 1], P[i], Q[j - 1], Q[j])) n++
+  }
+  return n
+}
+
 /** Joins the crossings two by two with smooth curves; the cheapest of many random tries wins. */
 function route(ends, layout, r) {
   const { zones, keep } = typeof layout === "string" ? ZONES[layout] : layout
   let best = null
-  for (let n = 0; n < 260; n++) {
+  for (let n = 0; n < 1400; n++) {
     const e = [...ends].sort(() => r() - 0.5), segs = [], pts = []
     for (let i = 0; i + 1 < e.length; i += 2) {
       const A = e[i], B = e[i + 1], L1 = 300 + r() * 380, L2 = 300 + r() * 380
       const a1 = [A.p[0] + A.n[0] * L1, A.p[1] + A.n[1] * L1], b1 = [B.p[0] + B.n[0] * L2, B.p[1] + B.n[1] * L2]
       let parts
-      if (r() < 0.45) {
+      const way = () => {
         const [x0, y0, x1, y1] = zones[Math.floor(r() * zones.length)]
-        const W = [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)], ang = Math.atan2(B.p[1] - A.p[1], B.p[0] - A.p[0]) + (r() - 0.5) * 2.2, k = 200 + r() * 220
-        const D = [Math.cos(ang) * k, Math.sin(ang) * k]
-        parts = [[A.p, a1, [W[0] - D[0], W[1] - D[1]], W], [W, [W[0] + D[0], W[1] + D[1]], b1, B.p]]
+        return [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)]
+      }
+      const nW = r() < 0.15 ? 0 : r() < 0.5 ? 1 : 2
+      if (nW) {
+        // one or two waypoints in the free zones (behind the photo too): a sweep, or a soft double wave
+        const W = Array.from({ length: nW }, way), P = [A.p, ...W, B.p]
+        const D = W.map((w, i) => { const ang = Math.atan2(P[i + 2][1] - P[i][1], P[i + 2][0] - P[i][0]) + (r() - 0.5) * 1.6, k = 170 + r() * 230; return [Math.cos(ang) * k, Math.sin(ang) * k] })
+        parts = []
+        for (let j = 0; j <= nW; j++) {
+          const p0 = P[j], p1 = P[j + 1]
+          const c1 = j === 0 ? a1 : [p0[0] + D[j - 1][0], p0[1] + D[j - 1][1]]
+          const c2 = j === nW ? b1 : [p1[0] - D[j][0], p1[1] - D[j][1]]
+          parts.push([p0, c1, c2, p1])
+        }
       } else parts = [[A.p, a1, b1, B.p]]
       segs.push({ A, B, parts })
       for (const sg of parts) for (let t = 0; t <= 1; t += 1 / 28) pts.push(bez(...sg, t))
     }
-    const c = cost(pts, keep, ends.map((x) => x.p)) + r() * 0.5
+    const c = 4 * cost(pts, keep, ends.map((x) => x.p)) + segs.reduce((t, sg) => t + flat(sg), 0) + 14 * knots(segs) + r() * 0.5
     if (!best || c < best.c) best = { c, segs }
   }
   return best.segs.map(({ A, B, parts }) => {
@@ -159,7 +195,7 @@ export const chain = (id, when) => { DECK = null; if (!id) { CUR = null; return 
 export const unchain = (id) => { const all = readE(); delete all[id]; writeE(all) }
 
 /** Random crossings on one side: 0, 1 or 2 points in [lo, hi], at least 260 px apart, avoiding the text near that side. */
-function pick(r, side, lo, hi, count, keep, force = false) {
+function pick(r, side, lo, hi, count, keep, force = false, extra = () => 0) {
   const out = []
   for (let k = 0; k < count; k++) {
     let bestV = null, bestC = Infinity
@@ -167,7 +203,7 @@ function pick(r, side, lo, hi, count, keep, force = false) {
       const v = Math.round(lo + r() * (hi - lo))
       if (out.some((o) => Math.abs(o - v) < 260)) continue
       const E = endpoint(side, v), pts = [0, 60, 120, 180].map((d) => [E.p[0] + E.n[0] * d, E.p[1] + E.n[1] * d])
-      const c = cost(pts, keep, [E.p]) + r() * 0.3
+      const c = cost(pts, keep, [E.p]) + extra(v) + r() * 1.5
       if (c < bestC) { bestC = c; bestV = v }
     }
     if (bestV !== null && (bestC < 4 || (force && !out.length))) out.push(bestV) // no clean spot: one crossing fewer (never none when forced)
@@ -190,10 +226,17 @@ function edgesOf(id, when, layout, all) {
   // never through a headline. The others link upward through their bottom edge instead.
   // Every post hands the ribbon on to its left neighbour (Alex, 05/12/2026: side by side, every post joins the next).
   const nl = r() < 0.85 ? 1 : 2, nt = TOP_OK.has(layout) ? count(r) : 0
-  // Left crossings sit below every headline (y ≥ 760), so the next post can take them on its right.
-  const left = pick(r, "left", 760, 1240, nl, keep, true), top = pick(r, "top", 200, 860, nt, keep)
+  // The left crossing is the next post's right crossing: clear of the text of both, and not level
+  // with this post's own right crossing (that would draw a flat bar across the post).
+  const nk = ZONES[nextLayout(id)]?.keep ?? [], rp = (v) => [0, 60, 120, 180].map((d) => [1080 - d, v])
+  const extra = (v) => cost(rp(v), nk, [[1080, v]]) + (right.some((w) => Math.abs(w - v) < 300) ? 3 : 0) + (v > 1150 ? 2 : 0)
+  const left = pick(r, "left", 230, 1240, nl, keep, true, extra), top = pick(r, "top", 200, 860, nt, keep)
   return { when, left, top, right, bottom }
 }
+
+/** Layout of the post published after this one (the weekly plan: lun, mer, gio, ven, dom). */
+const NEXT_DAY = { lun: "mer", mer: "gio", gio: "ven", ven: "dom", dom: "lun" }, DAY_LAYOUT = { lun: "fipav", mer: "scopri", gio: "frase", ven: "curio", dom: "curio" }
+const nextLayout = (id) => DAY_LAYOUT[NEXT_DAY[String(id).split("-")[3]]] ?? "curio"
 
 /** Kind of post → its wave layout (the others carry no ribbon). */
 export const LAYOUT_OF = { curiosita: "curio", "glossario-poster": "curio", "scopri-poster": "scopri", "fipav-weekend": "fipav", frase: "frase" }
