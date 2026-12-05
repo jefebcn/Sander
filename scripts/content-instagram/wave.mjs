@@ -1,7 +1,7 @@
 /**
  * «Wave» look of @sanderbeachvolley (Alex, 03/12/2026): street posters pasted on a wall.
  * Crumpled paper, one thick SANDER-lime ribbon that sweeps across the page, heavy italic
- * capitals (Archivo; no doubled outline words, Alex 05/12), the photo cut into a soft
+ * capitals (Archivo; the outline line is another word, never a doubled one, Alex 05/12), the photo cut into a soft
  * blob with a thin contour, the SANDER crest in a corner. Replaces the running-club
  * poster look (poster.mjs) with the same functions, so render.mjs only swaps the import.
  *
@@ -256,8 +256,16 @@ const vert = (text, pos = "left:44px;bottom:70px") => `<div class="s" style="pos
 /** A short bold arrow pointing up-left (↖) or down-right (↘), drawn as a stroke. */
 const arrow = (color, pos, dir = "ul", s = 64) => `<svg style="position:absolute;${pos};width:${s}px;height:${s}px;z-index:30" viewBox="0 0 10 10"><path d="${dir === "ul" ? "M8.5,8.5 L2,2 M2,7 L2,2 L7,2" : "M1.5,1.5 L8,8 M8,3 L8,8 L3,8"}" fill="none" stroke="${color}" stroke-width="1.7" stroke-linecap="square"/></svg>`
 const lines = (a, size, extra = "", cls = "H") => arr(a).map((t) => `<div class="${cls}" style="font-size:${size}px;${extra}">${esc(t)}</div>`).join("")
-/** Headline, a little bigger: no repeated outline line any more (Alex, 05/12/2026: no doubled words). */
-const echo = (a, size, color, extra = "") => lines(arr(a), Math.round(size * 1.2), `color:${color};${extra}`)
+/** Outline accent under a headline: another word, never one already on the slide (Alex, 05/12/2026). */
+const ACCENTS = { curio: ["Storia", "Vero."], anno: ["Storia"], glossario: ["In campo", "2 vs 2"], fipav: ["In campo", "Si gioca"], info: ["2 vs 2", "In campo"], story: ["In campo", "2 vs 2"] }
+const words = (s) => String(s).toUpperCase().replace(/<br>/g, " ").split(/[^A-Z0-9ÀÈÉÌÒÙ]+/).filter(Boolean)
+function accent(kind, ...seen) {
+  const used = new Set(words(seen.flat(3).filter((v) => typeof v === "string" || typeof v === "number").join(" ")))
+  const ok = ACCENTS[kind].filter((w) => !words(w).some((x) => used.has(x)))
+  return ok.length ? ok[SEED % ok.length] : null
+}
+/** Headline, then (if given) the accent word in outline right under it. */
+const echo = (a, size, color, alt = null, extra = "") => `${lines(arr(a), size, `color:${color};${extra}`)}${alt ? `<div class="H O" style="font-size:${size}px;color:transparent;-webkit-text-stroke-color:${color};${extra}">${esc(alt)}</div>` : ""}`
 const label = (text, extra = "") => `<div class="si" style="position:absolute;left:64px;top:64px;z-index:10;${extra}">${text}</div>`
 
 // ─── Covers ──────────────────────────────────────────────────────────────────
@@ -270,7 +278,7 @@ export function curiosita({ n, big, line, text, img, label: lab = "Curiosità", 
 ${blob(g, img, "right:60px;top:520px;width:480px;height:540px", { shape: n })}
 ${label(`${esc(lab)} · n. ${String(n).padStart(2, "0")}`)}
 <div data-fit="240" style="position:absolute;left:58px;right:200px;top:120px;z-index:10">${lines(kicker, 130, `color:${G.ink}`)}</div>
-<div data-fit="330" style="position:absolute;left:52px;right:60px;top:262px;z-index:10">${echo(big, 190, G.hi)}</div>
+<div data-fit="330" style="position:absolute;left:52px;right:60px;top:262px;z-index:10">${echo(big, 190, G.hi, accent(/glossario/i.test(lab) ? "glossario" : /^\d+$/.test(String(big)) ? "anno" : "curio", lab, kicker, big, line, text))}</div>
 <div data-fit="130" style="position:absolute;left:62px;width:450px;top:620px;z-index:10">${lines(line, 60, `color:${G.ink};white-space:normal`)}</div>
 <div class="p" style="position:absolute;left:64px;width:440px;top:770px;z-index:10;font-size:27px">${esc(text)}</div>
 ${crest(g)}`)
@@ -296,7 +304,7 @@ export function fipav({ count, dates, cities, more, img, head = ["Weekend", "da 
   return page(g, `${ribbon(g, "fipav")}
 ${blob(g, img, "right:70px;top:400px;width:440px;height:500px", { shape: 2 })}
 ${label(`Calendario FIPAV · ${dates.replace(/<br>/g, " ")} · Fonte FIPAV`)}
-<div data-fit="250" style="position:absolute;left:58px;right:60px;top:116px;z-index:10">${echo(head, 120, G.hi)}</div>
+<div data-fit="250" style="position:absolute;left:58px;right:60px;top:116px;z-index:10">${echo(head, 120, G.hi, accent("fipav", head, "Tornei", cities.slice(0, 5)))}</div>
 <div style="position:absolute;left:58px;top:450px;z-index:10;display:flex;align-items:flex-end;gap:18px"><div class="H" style="font-size:310px;line-height:.8;color:${G.ink}">${esc(count)}</div>${arrow(G.hi, "position:relative", "ul", 70)}</div>
 <div class="H" style="position:absolute;left:62px;top:730px;font-size:110px;z-index:10;color:${G.ink}">Tornei</div>
 <div class="s" style="position:absolute;left:64px;width:480px;top:870px;z-index:10;font-size:26px;line-height:1.35">${cities.slice(0, 5).map(esc).join(" · ")}${more > 0 ? ` · +${more}` : ""}</div>
@@ -324,7 +332,7 @@ export function infoPoster({ kicker, title, items, note, img }) {
   const many = arr(items).length > 3
   return page(g, `${slideRibbon(g, "info")}
 ${label(esc(kicker), `color:${G.hi}`)}
-<div data-fit="230" style="position:absolute;left:58px;right:200px;top:116px;z-index:10">${echo(title, 120, G.ink)}</div>
+<div data-fit="230" style="position:absolute;left:58px;right:200px;top:116px;z-index:10">${echo(title, 120, G.ink, accent("info", kicker, title, items, note ?? ""))}</div>
 <div style="position:absolute;left:64px;right:290px;top:${many ? 400 : 440}px;z-index:10">${arr(items).map((t, i) => `<div style="display:flex;gap:26px;align-items:baseline;padding:${many ? 18 : 30}px 0;border-top:3px solid ${G.ink}">
 <span class="H" style="font-size:${many ? 56 : 72}px;width:80px;color:${G.hi}">${i + 1}</span><span class="p" style="font-weight:700;font-size:${many ? 32 : 40}px">${esc(t)}</span></div>`).join("")}
 ${note ? `<div class="s" style="padding-top:20px;border-top:3px solid ${G.ink};font-size:21px;opacity:.8">${esc(note)}</div>` : ""}</div>
@@ -368,7 +376,7 @@ export function storyPhone({ metaItems, title, img }) {
   const lay = { zones: [[80, 900, 500, 1400], [560, 760, 1000, 1700], [100, 1580, 1000, 1760]], keep: [SCREST, SLABEL, SPILL, [40, 340, 1040, 720, 8]], hide: [770, 1150] }
   return page(g, `${storyRibbon(g, lay, key)}
 ${sLabel(esc(metaItems.join(" · ")), `color:${G.hi}`)}
-<div data-fit="380" style="position:absolute;left:58px;right:60px;top:410px;z-index:10">${lines([title[0]], 150, `color:${G.ink}`)}${echo([title[1] ?? ""], 130, G.hi)}</div>
+<div data-fit="380" style="position:absolute;left:58px;right:60px;top:410px;z-index:10">${lines([title[0]], 150, `color:${G.ink}`)}${echo([title[1] ?? ""], 130, G.hi, accent("story", metaItems, title))}</div>
 ${phone(img, { left: 560, top: 760, width: 420, rotate: 6 })}
 ${pill(g)}${sCrest(g)}`)
 }
@@ -394,7 +402,7 @@ export function storyList({ metaItems, title, rows, note, img }) {
 <div style="flex:1;min-width:0"><div class="si" style="font-size:36px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.title)}</div><div class="p" style="font-size:28px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.sub ?? "")}</div></div></div>`
   return page(g, `${storyRibbon(g, lay, key)}
 ${sLabel(esc(metaItems.join(" · ")), `color:${G.hi}`)}
-<div data-fit="260" style="position:absolute;left:58px;right:60px;top:410px;z-index:10">${lines([title[0]], 130, `color:${G.ink}`)}${echo([title[1] ?? ""], 110, G.hi)}</div>
+<div data-fit="260" style="position:absolute;left:58px;right:60px;top:410px;z-index:10">${lines([title[0]], 130, `color:${G.ink}`)}${echo([title[1] ?? ""], 110, G.hi, accent("story", metaItems, title, arr(rows).slice(0, 4).map((x) => x.title)))}</div>
 <div style="position:absolute;left:64px;right:64px;top:700px;z-index:10">${arr(rows).slice(0, 4).map(row).join("")}<div style="border-top:3px solid ${G.ink}"></div></div>
 ${note ? `<div class="s" style="position:absolute;left:64px;width:620px;top:1320px;z-index:10;font-size:26px;line-height:1.3">${esc(note)}</div>` : ""}
 ${pill(g)}${sCrest(g)}`)
@@ -407,8 +415,8 @@ export function storyCountdown({ days, name, sub, source = "SANDER" }) {
   const lay = { zones: [[600, 600, 1040, 1100], [100, 1580, 1000, 1760]], keep: [SCREST, SLABEL, SPILL, [40, 340, 760, 1100, 8], [40, 1100, 1040, 1420, 8]], hide: [880, 860] }
   return page(g, `${storyRibbon(g, lay, key)}
 ${sLabel(`Prossimo torneo · ${esc(source)}`, `color:${G.hi}`)}
-<div data-fit="620" style="position:absolute;left:52px;right:300px;top:350px;z-index:10">${days > 1 ? `${lines([big], 640, `color:${G.hi};line-height:.8`)}` : lines([big], 230, `color:${G.hi}`)}</div>
-${days > 1 ? `<div class="H" style="position:absolute;left:62px;top:1010px;font-size:80px;z-index:10;color:${G.ink}">giorni al via</div>` : ""}
+<div data-fit="620" style="position:absolute;left:52px;right:300px;top:350px;z-index:10">${days > 1 ? `${lines([big], 520, `color:${G.hi};line-height:.8`)}<div class="H O" style="font-size:170px;color:transparent;-webkit-text-stroke-color:${G.hi}">Giorni</div>` : lines([big], 230, `color:${G.hi}`)}</div>
+${days > 1 ? `<div class="H" style="position:absolute;left:62px;top:1010px;font-size:80px;z-index:10;color:${G.ink}">al via</div>` : ""}
 <div data-fit="170" style="position:absolute;left:58px;right:60px;top:1130px;z-index:10">${lines([name], 96, `color:${G.ink};white-space:normal`)}</div>
 <div class="si" style="position:absolute;left:64px;right:60px;top:1330px;z-index:10;font-size:30px">${esc(sub)}</div>
 ${pill(g)}${sCrest(g)}`)
