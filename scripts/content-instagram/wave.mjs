@@ -115,7 +115,8 @@ const endpoint = (side, v) => ({ left: { p: [0, v], n: [1, 0] }, right: { p: [10
 
 /** How dull a stretch of ribbon looks (Alex, 05/12/2026: curves, soft and flowing, never straight bars):
  * nearly straight, nearly flat, or lying along the bottom edge all cost, a sweep through the post is free. */
-function flat({ A, B, parts }) {
+const COVERS = new Set(["curio", "scopri", "fipav", "frase"])
+function flat({ A, B, parts }, cover = false) {
   if (A.hidden || B.hidden) return 0
   const pts = parts.flatMap((sg) => Array.from({ length: 21 }, (_, i) => bez(...sg, i / 20)))
   let len = 0
@@ -123,9 +124,25 @@ function flat({ A, B, parts }) {
   const chord = Math.hypot(B.p[0] - A.p[0], B.p[1] - A.p[1]) || 1
   const ys = pts.map((q) => q[1]), spread = Math.max(...ys) - Math.min(...ys)
   const low = pts.filter((q) => q[1] > PH - 230).length / pts.length
+  if (cover) return 14 * Math.max(0, 1 - (len / chord - 1) / 0.6) + 22 * Math.max(0, 1 - spread / 950) + 14 * low
   return 14 * Math.max(0, 1 - (len / chord - 1) / 0.5) + 12 * Math.max(0, 1 - spread / 560) + 10 * low
 }
 
+/** Tight elbows: points where the ribbon turns on a radius smaller than its own width (soft curves only). */
+function bends(segs) {
+  let n = 0
+  for (const { parts } of segs) {
+    const P = parts.flatMap((sg) => Array.from({ length: 25 }, (_, i) => bez(...sg, i / 24)))
+    for (let i = 3; i + 3 < P.length; i += 2) {
+      const a = P[i - 3], b = P[i], c = P[i + 3]
+      const ab = Math.hypot(b[0] - a[0], b[1] - a[1]), bc = Math.hypot(c[0] - b[0], c[1] - b[1]), ca = Math.hypot(a[0] - c[0], a[1] - c[1])
+      const area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2
+      const rad = area < 1e-6 ? Infinity : (ab * bc * ca) / (4 * area)
+      if (rad < RW * 1.1) n += rad < RW * 0.6 ? 2 : 1
+    }
+  }
+  return n
+}
 /** Times the ribbon crosses itself (Alex: elaborate, but without too many knots). */
 function knots(segs) {
   const L = segs.map(({ parts }) => parts.flatMap((sg) => Array.from({ length: 17 }, (_, i) => bez(...sg, i / 16))))
@@ -141,6 +158,11 @@ function knots(segs) {
 /** Joins the crossings two by two with smooth curves; the cheapest of many random tries wins. */
 function route(ends, layout, r) {
   const { zones, keep } = typeof layout === "string" ? ZONES[layout] : layout
+  // Covers (Alex, 05/12/2026: full-height sweeps, in from the top, out at mid height, zigzags through
+  // the whole post): the ribbon may run behind the text, which sits on top with its halo; only the
+  // crest stays clear, and a short crossing of a headline is cheaper than a dull, flat ribbon.
+  const cover = COVERS.has(layout), soft = keep.map((k) => (k === CREST ? [...k.slice(0, 4), 30] : k))
+  const zs = cover ? [...zones, [120, 160, 960, 1200]] : zones
   let best = null
   for (let n = 0; n < 1400; n++) {
     const e = [...ends].sort(() => r() - 0.5), segs = [], pts = []
@@ -149,7 +171,7 @@ function route(ends, layout, r) {
       const a1 = [A.p[0] + A.n[0] * L1, A.p[1] + A.n[1] * L1], b1 = [B.p[0] + B.n[0] * L2, B.p[1] + B.n[1] * L2]
       let parts
       const way = () => {
-        const [x0, y0, x1, y1] = zones[Math.floor(r() * zones.length)]
+        const [x0, y0, x1, y1] = zs[Math.floor(r() * zs.length)]
         return [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)]
       }
       const nW = r() < 0.15 ? 0 : r() < 0.5 ? 1 : 2
@@ -168,7 +190,7 @@ function route(ends, layout, r) {
       segs.push({ A, B, parts })
       for (const sg of parts) for (let t = 0; t <= 1; t += 1 / 28) pts.push(bez(...sg, t))
     }
-    const c = 4 * cost(pts, keep, ends.map((x) => x.p)) + segs.reduce((t, sg) => t + flat(sg), 0) + 14 * knots(segs) + r() * 0.5
+    const c = (cover ? 0.5 : 4) * cost(pts, cover ? soft : keep, ends.map((x) => x.p)) + segs.reduce((t, sg) => t + flat(sg, cover), 0) + 14 * knots(segs) + (cover ? 2.5 * bends(segs) : 0) + r() * 0.5
     if (!best || c < best.c) best = { c, segs }
   }
   return best.segs.map(({ A, B, parts }) => {
@@ -225,12 +247,15 @@ function edgesOf(id, when, layout, all) {
   // A top crossing runs down into this post's own top: only where the photo is on top (Scopri),
   // never through a headline. The others link upward through their bottom edge instead.
   // Every post hands the ribbon on to its left neighbour (Alex, 05/12/2026: side by side, every post joins the next).
-  const nl = r() < 0.85 ? 1 : 2, nt = TOP_OK.has(layout) ? count(r) : 0
+  const nl = r() < 0.85 ? 1 : 2, ntop = r() < 0.5 ? 1 : 0
   // The left crossing is the next post's right crossing: clear of the text of both, and not level
   // with this post's own right crossing (that would draw a flat bar across the post).
-  const nk = ZONES[nextLayout(id)]?.keep ?? [], rp = (v) => [0, 60, 120, 180].map((d) => [1080 - d, v])
-  const extra = (v) => cost(rp(v), nk, [[1080, v]]) + (right.some((w) => Math.abs(w - v) < 300) ? 3 : 0) + (v > 1150 ? 2 : 0)
-  const left = pick(r, "left", 230, 1240, nl, keep, true, extra), top = pick(r, "top", 200, 860, nt, keep)
+  // Any height (the ribbon may pass behind text), but far from this post's right crossing, so it
+  // crosses the post on a diagonal; a top crossing on about half the covers, to the post above.
+  const soft = keep.map((k) => (k === CREST ? k : [...k.slice(0, 4), k[4] * 0.12]))
+  const nk = (ZONES[nextLayout(id)]?.keep ?? []).map((k) => (k === CREST ? k : [...k.slice(0, 4), k[4] * 0.12])), rp = (v) => [0, 60, 120, 180].map((d) => [1080 - d, v])
+  const extra = (v) => cost(rp(v), nk, [[1080, v]]) + (right.some((w) => Math.abs(w - v) < 450) ? 6 : 0)
+  const left = pick(r, "left", 200, 1240, nl, soft, true, extra), top = pick(r, "top", 160, 880, ntop, soft)
   return { when, left, top, right, bottom }
 }
 
