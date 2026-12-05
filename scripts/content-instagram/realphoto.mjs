@@ -51,25 +51,43 @@ const credit = (p) => {
   return p.license === "by" ? `Foto: ${who} su ${site} (CC BY)` : `Foto: ${who} su ${site}`
 }
 
+/** The photo a slot takes: the first unused one whose tag fits its topic (no download, no write). */
+function choose(slot, list) {
+  const tags = TOPIC[slot.kind] ?? ["action", "net", "friends"]
+  // curiosità rotates its first choice, so two curiosità in a row do not get the same kind of photo
+  const k = (slot.week * 5 + ({ lun: 0, mer: 1, gio: 2, ven: 3, dom: 4 }[slot.day] ?? 0)) % tags.length
+  const order = slot.kind === "curiosita" ? [...tags.slice(k), ...tags.slice(0, k)] : tags
+  return order.map((t) => list.find((p) => !p.used && p.tag === t)).find(Boolean) ?? list.find((p) => !p.used)
+}
+
 /** A real photo for a post slot: { file, credit } or null when none is left for its topic. */
 export function realPhoto(slot) {
   const list = JSON.parse(readFileSync(LIST, "utf8"))
   const file = join(KIT, "work", "photos-new", `${slot.id}.jpg`)
   const mine = list.find((p) => p.used === slot.id)
   if (mine && existsSync(file)) return { file, credit: credit(mine) }
-  const tags = TOPIC[slot.kind] ?? ["action", "net", "friends"]
-  // curiosità rotates its first choice, so two curiosità in a row do not get the same kind of photo
-  const k = (slot.week * 5 + ({ lun: 0, mer: 1, gio: 2, ven: 3, dom: 4 }[slot.day] ?? 0)) % tags.length
-  const order = slot.kind === "curiosita" ? [...tags.slice(k), ...tags.slice(0, k)] : tags
-  const pick = order.map((t) => list.find((p) => !p.used && p.tag === t)).find(Boolean) ?? list.find((p) => !p.used)
+  const pick = mine ?? choose(slot, list) // a fresh machine fetches the slot's own photo again
   if (!pick) return null
   if (!fetchPhoto(pick)) { console.error(`[realphoto] ${slot.id}: download non riuscito (${pick.id}), riprova più tardi`); return null }
   mkdirSync(dirname(file), { recursive: true })
   copyFileSync(cachePath(pick), file)
-  pick.used = slot.id
-  writeFileSync(LIST, JSON.stringify(list, null, 1))
+  if (!mine) { pick.used = slot.id; writeFileSync(LIST, JSON.stringify(list, null, 1)) }
   console.error(`[realphoto] ${slot.id}: ${pick.tag} ${pick.id}`)
   return { file, credit: credit(pick) }
+}
+
+/** Marks as used the photos of the posts already on Buffer ([{ id, kind, week, day }], in
+ * publishing order) that this machine does not know yet: the nightly refill starts from the
+ * committed list, and without this it would hand out again a photo already published. */
+export function replayUsed(slots) {
+  const list = JSON.parse(readFileSync(LIST, "utf8"))
+  let changed = false
+  for (const s of slots) {
+    if (list.some((p) => p.used === s.id)) continue
+    const p = choose(s, list)
+    if (p) { p.used = s.id; changed = true }
+  }
+  if (changed) writeFileSync(LIST, JSON.stringify(list, null, 1))
 }
 
 /** The credit of the photo a slot already uses, if it is a real one. */

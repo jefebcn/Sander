@@ -21,8 +21,8 @@ import { FEATURES, TONIGHT, HASHTAGS, pick, FRASI, FRASI_START, GANCI, CHATS, CI
 import * as N0 from "./formats.mjs"
 import * as G from "./glow.mjs"
 import * as PO from "./wave.mjs" // «wave» look (Alex, 03/12/2026); poster.mjs was the 30/11 look
-import { realPhoto, creditFor } from "./realphoto.mjs"
-import { FEATURE_COVER } from "./plan.mjs"
+import { realPhoto, creditFor, replayUsed } from "./realphoto.mjs"
+import { FEATURE_COVER, isoWeek } from "./plan.mjs"
 import { fresh, used, NEEDS, NothingNew } from "./fresh.mjs"
 
 // Glow-up (Alex, 23/11/2026): glow.mjs redraws covers, inner slides and stories; since 26/11 every
@@ -382,6 +382,21 @@ async function renderSlot(slot, browser) {
   }
 }
 
+/** Instagram posts on Buffer since the wave look (04/12/2026), as chain entries: slot id, time, layout.
+ * The layout comes from the weekday (Monday from the caption: FIPAV, curiosity or another look). */
+export function waveFromHistory(posts) {
+  const DAYS = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"]
+  return posts.filter((p) => p.type === "post" && p.dueAt >= "2026-12-04T00:00:00Z").map((p) => {
+    const date = new Date(p.dueAt).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })
+    const dow = new Date(`${date}T12:00:00Z`).getUTCDay(), day = DAYS[dow]
+    const monday = new Date(Date.parse(`${date}T12:00:00Z`) - ((dow + 6) % 7) * 86400000).toISOString().slice(0, 10)
+    const week = isoWeek(monday)
+    const kind = day === "lun" ? (/FIPAV/.test(p.head) ? "fipav-weekend" : /^Lo sapevi/i.test(p.head) ? "curiosita" : "sander-tournament")
+      : { mer: "scopri-poster", gio: "frase", ven: "curiosita", dom: week % 2 === 0 ? "curiosita" : "glossario-poster" }[day] ?? null
+    return { id: `${monday}-${day}-post`, when: `${date}T12:00`, layout: PO.LAYOUT_OF[kind] ?? null, kind, week, day }
+  })
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [planFile, outDir] = process.argv.slice(2)
   const plan = JSON.parse(readFileSync(planFile, "utf8"))
@@ -391,6 +406,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const shot = await browser.newPage()
   const captions = {}
   const skipped = []
+  // The ribbon chain is rebuilt from the posts already on Buffer, so a fresh machine draws the same crossings.
+  const hist = join(KIT, "work", "history.json")
+  // Same for the real photos: the ones already on Buffer count as used (photos-real.json).
+  if (existsSync(hist)) {
+    const onBuffer = waveFromHistory(JSON.parse(readFileSync(hist, "utf8")).posts ?? []).sort((a, b) => (a.when < b.when ? -1 : 1))
+    replayUsed(onBuffer)
+    PO.seedChain(onBuffer)
+  }
   // In publishing order: each post's ribbon continues the one of the post published before it.
   for (const slot of [...plan.slots].sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))) {
     KEY = ""

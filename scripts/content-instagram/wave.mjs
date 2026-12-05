@@ -142,8 +142,14 @@ function route(ends, layout, r) {
 }
 
 // ─── Crossings saved across posts ────────────────────────────────────────────
+// The grid chain must survive a fresh machine (the nightly refill starts with an empty work/):
+// ribbon-anchor.json (tracked) fixes the crossings of the first wave posts, already on Buffer;
+// every later post picks its own crossings from its slot id alone (not from its text), so
+// seedChain() can redo them from the Buffer history before each render.
 const EDGES = process.env.RIBBON_EDGES || join(KIT, "work", "ribbon-edges.json")
-const readE = () => { try { return JSON.parse(readFileSync(EDGES, "utf8")) } catch { return {} } }
+const ANCHOR = join(KIT, "ribbon-anchor.json")
+const readJ = (f) => { try { return JSON.parse(readFileSync(f, "utf8")) } catch { return {} } }
+const readE = () => readJ(EDGES)
 const writeE = (all) => { try { mkdirSync(dirname(EDGES), { recursive: true }); writeFileSync(EDGES, JSON.stringify(all, null, 1)) } catch { /* preview runs */ } }
 let CUR = null // { id, when } of the post being drawn
 let DECK = null // right-edge crossings of the last slide drawn, for the next slide
@@ -171,12 +177,15 @@ function pick(r, side, lo, hi, count, keep) {
 const TOP_OK = new Set(["scopri"])
 const count = (r) => { const x = r(); return x < 0.38 ? 0 : x < 0.95 ? 1 : 2 }
 
-/** Crossings of a cover: right and bottom inherited from the grid, left and top new. */
-function coverEdges(layout) {
-  const all = readE(), id = CUR?.id ?? `preview-${SEED}`, when = CUR?.when ?? ""
+/** Crossings of one post: right and bottom inherited from the grid, left and top new.
+ * layout null = a post drawn in another look: it passes nothing on. */
+function edgesOf(id, when, layout, all) {
+  const A = readJ(ANCHOR)[id]
+  if (A) return { ...A, when }
   const before = Object.entries(all).filter(([k, v]) => k !== id && v.when && v.when < when).sort((a, b) => (a[1].when < b[1].when ? 1 : -1))
   const right = before[0]?.[1].left ?? [], bottom = before[2]?.[1].top ?? []
-  const r = rng(seedOf(id) * 131 + SEED), keep = ZONES[layout].keep
+  if (!layout) return { when, left: [], top: [], right, bottom }
+  const r = rng(seedOf(id) * 131 + 7), keep = ZONES[layout].keep
   // A top crossing runs down into this post's own top: only where the photo is on top (Scopri),
   // never through a headline. The others link upward through their bottom edge instead.
   let nl = count(r), nt = TOP_OK.has(layout) ? count(r) : 0
@@ -184,7 +193,25 @@ function coverEdges(layout) {
   const left = pick(r, "left", 230, 1240, nl, keep), top = pick(r, "top", 200, 860, nt, keep)
   let lft = left
   if (!left.length && !top.length && !right.length && !bottom.length) lft = pick(r, "left", 230, 1240, 1, keep)
+  return { when, left: lft, top, right, bottom }
+}
+
+/** Kind of post → its wave layout (the others carry no ribbon). */
+export const LAYOUT_OF = { curiosita: "curio", "glossario-poster": "curio", "scopri-poster": "scopri", "fipav-weekend": "fipav", frase: "frase" }
+/** Rebuilds the chain from the anchor and the posts already on Buffer ([{ id, when, layout }]). */
+export function seedChain(posts) {
+  const all = { ...readJ(ANCHOR) }
+  for (const p of [...posts].sort((a, b) => (a.when < b.when ? -1 : 1))) if (!all[p.id]) all[p.id] = edgesOf(p.id, p.when, p.layout, all)
+  writeE(all)
+  return all
+}
+
+/** Crossings of a cover, with the ends to route. */
+function coverEdges(layout) {
+  const all = readE(), id = CUR?.id ?? `preview-${SEED}`, when = CUR?.when ?? ""
+  const { left: lft, top, right, bottom } = edgesOf(id, when, layout, all)
   if (CUR) { all[id] = { when, left: lft, top, right, bottom }; writeE(all) }
+  const r = rng(seedOf(id) * 131 + SEED)
   DECK = right
   const ends = [...lft.map((v) => endpoint("left", v)), ...top.map((v) => endpoint("top", v)), ...right.map((v) => endpoint("right", v)), ...bottom.map((v) => endpoint("bottom", v))]
   // odd number of ends: the last one hides behind the photo (or, with no photo, one is left out)
