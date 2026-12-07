@@ -324,12 +324,12 @@ const vert = (text, pos = "left:44px;bottom:70px") => `<div class="s" style="pos
 const arrow = (color, pos, dir = "ul", s = 64) => `<svg style="position:absolute;${pos};width:${s}px;height:${s}px;z-index:30" viewBox="0 0 10 10"><path d="${dir === "ul" ? "M8.5,8.5 L2,2 M2,7 L2,2 L7,2" : "M1.5,1.5 L8,8 M8,3 L8,8 L3,8"}" fill="none" stroke="${color}" stroke-width="1.7" stroke-linecap="square"/></svg>`
 const lines = (a, size, extra = "", cls = "H") => arr(a).map((t) => `<div class="${cls}" style="font-size:${size}px;${extra}">${esc(t)}</div>`).join("")
 /** Outline accent under a headline: another word, never one already on the slide (Alex, 05/12/2026). */
-const ACCENTS = { curio: ["Storia", "Vero."], anno: ["Storia"], glossario: ["In campo", "2 vs 2"], fipav: ["In campo", "Si gioca"], info: ["2 vs 2", "In campo"], story: ["In campo", "2 vs 2"] }
+const ACCENTS = { curio: [], anno: ["Storia"], glossario: ["In campo", "2 vs 2"], fipav: ["In campo", "Si gioca"], info: ["2 vs 2", "In campo"], story: ["In campo", "2 vs 2"] }
 const words = (s) => String(s).toUpperCase().replace(/<br>/g, " ").split(/[^A-Z0-9ÀÈÉÌÒÙ]+/).filter(Boolean)
 function accent(kind, ...seen) {
   const used = new Set(words(seen.flat(3).filter((v) => typeof v === "string" || typeof v === "number").join(" ")))
   const ok = ACCENTS[kind].filter((w) => !words(w).some((x) => used.has(x)))
-  return ok.length ? ok[SEED % ok.length] : null
+  return ok.length ? ok[SEED % ok.length] : null // curio: no accent (the big number runs on into its line)
 }
 /** Headline, then (if given) the accent word in outline right under it. */
 const echo = (a, size, color, alt = null, extra = "") => `${lines(arr(a), size, `color:${color};${extra}`)}${alt ? `<div class="H O" style="font-size:${size}px;color:transparent;-webkit-text-stroke-color:${color};${extra}">${esc(alt)}</div>` : ""}`
@@ -345,7 +345,7 @@ export function curiosita({ n, big, line, text, img, label: lab = "Curiosità", 
 ${blob(g, img, "right:60px;top:520px;width:480px;height:540px", { shape: n })}
 ${label(`${esc(lab)} · n. ${String(n).padStart(2, "0")}`)}
 <div data-fit="240" style="position:absolute;left:58px;right:200px;top:120px;z-index:10">${lines(kicker, 130, `color:${G.ink}`)}</div>
-<div data-fit="330" style="position:absolute;left:52px;right:60px;top:262px;z-index:10">${echo(big, 190, G.hi, accent(/glossario/i.test(lab) ? "glossario" : /^\d+$/.test(String(big)) ? "anno" : "curio", lab, kicker, big, line, text))}</div>
+<div data-fit="330" style="position:absolute;left:52px;right:60px;top:262px;z-index:10">${echo(big, 190, G.hi, accent(/glossario/i.test(lab) ? "glossario" : /^(19|20)\d\d$/.test(String(big)) ? "anno" : "curio", lab, kicker, big, line, text))}</div>
 <div data-fit="130" style="position:absolute;left:62px;width:450px;top:620px;z-index:10">${lines(line, 60, `color:${G.ink};white-space:normal`)}</div>
 <div class="p" style="position:absolute;left:64px;width:440px;top:770px;z-index:10;font-size:27px">${esc(text)}</div>
 ${crest(g)}`)
