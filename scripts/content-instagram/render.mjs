@@ -20,9 +20,9 @@ import { createRequire } from "module"
 import { FEATURES, TONIGHT, HASHTAGS, pick, FRASI, FRASI_START, GANCI, CHATS, CITAZIONI, GIOCHI, GIOCO_FACES, NOTIFICHE, FLAGS, CARTE, GLOSSARIO, CURIOSITA, SCOPRI_POSTER } from "./content.mjs"
 import * as N0 from "./formats.mjs"
 import * as G from "./glow.mjs"
-import * as PO from "./poster.mjs"
-import { aiPhoto } from "./bgai.mjs"
-import { FEATURE_COVER } from "./plan.mjs"
+import * as PO from "./wave.mjs" // «wave» look (Alex, 03/12/2026); poster.mjs was the 30/11 look
+import { realPhoto, creditFor, replayUsed } from "./realphoto.mjs"
+import { FEATURE_COVER, isoWeek } from "./plan.mjs"
 import { fresh, used, NEEDS, NothingNew } from "./fresh.mjs"
 
 // Glow-up (Alex, 23/11/2026): glow.mjs redraws covers, inner slides and stories; since 26/11 every
@@ -201,6 +201,8 @@ const FP = {
 }
 /** Closing poster titles, rotated by week. */
 const CTA_TITLES = [["Ci vediamo", "in campo."], ["Il quarto", "c'è."], ["Prima il 2v2,", "poi lo spritz."], ["La sabbia", "ti aspetta."], ["Scegli bene", "con chi giochi."], ["Gioca,", "poi si vede."]]
+/** One closing title per post slot: consecutive posts never share it (5 posts a week, 6 titles). */
+const ctaTitle = (slot) => CTA_TITLES[(slot.week * 5 + ({ lun: 0, mer: 1, gio: 2, ven: 3, dom: 4 }[slot.day] ?? 0)) % CTA_TITLES.length]
 let KEY = "" // what a story showed: saved as its Buffer text, so it is never repeated
 
 /** A fun cover (+ the app slide that follows it), the first variant not used yet. */
@@ -228,9 +230,14 @@ async function renderSlot(slot, browser) {
   // Since 26/11 every cover and every story gets a fresh AI photo (bgai.mjs, cached there).
   // Slots already past are not published (publish.mjs skips them): no paid photo for them.
   const past = slot.date && slot.time && Date.parse(`${slot.date}T${slot.time}:00+01:00`) < Date.now()
-  PHOTO = existsSync(newPhoto) ? b64(newPhoto, "image/jpeg") : (past ? null : await aiPhoto(slot.id, slot.type === "story" ? "story" : "post")) ?? (slot.photo ? photoUrl(slot.photo) : null)
+  // Posts (wave look, 03/12/2026): a real free photo picked by topic (realphoto.mjs), never an AI one.
+  if (slot.type === "post" && !past && !existsSync(newPhoto)) realPhoto(slot)
+  PHOTO = existsSync(newPhoto) ? b64(newPhoto, "image/jpeg") : null /* no AI photos any more (03/12/2026): wave stories show the app in a phone */ ?? (slot.photo ? photoUrl(slot.photo) : null)
   // Poster photo tone: warm, teal, natural or black and white, never the same on two posts in a row.
   PO.tone(PO.TONE_NAMES[(w * 5 + ({ lun: 0, mer: 1, gio: 2, ven: 3, dom: 4 }[slot.day] ?? 0)) % PO.TONE_NAMES.length])
+  // Wave ribbon: every post joins the grid chain in publishing order (wave.mjs, work/ribbon-edges.json).
+  // Past posts are not published: they do not join the chain (their look may be an old one).
+  if (slot.type === "post") PO.chain(past ? null : slot.id, `${slot.date}T${slot.time}`)
   G.deck(slot.id, PHOTO, PHOTO ? "photo" : null) // inner slides: a new layout each swipe, never the cover's background
   const f = slot.feature ? FEATURES[slot.feature] : null
   const v = Math.floor(w / 6) // variant index: changes each time a feature comes back
@@ -244,7 +251,7 @@ async function renderSlot(slot, browser) {
         frames: [
           PO.scopri({ ...c, img: PHOTO, info: ["Su Sander, gratis", "Un giocatore alla volta.", "Like su una foto o una risposta,", "match, chat e in campo."] }),
           PO.infoPoster({ kicker: "Come funziona Scopri", title: ["In tre mosse"], items: ["Crea il profilo con ruolo, livello e comuni", "Like su una foto o su una risposta", "Match, chat e fissate la partita"], note: "Scopri è per maggiorenni.", img: PHOTO }),
-          PO.ctaPoster({ title: pick(CTA_TITLES, w), img: PHOTO }),
+          PO.ctaPoster({ title: ctaTitle(slot), img: PHOTO }),
         ],
         caption: caption([`${c.title.join(" ")} 🏐`, `${c.foot.join(" ")} Su Scopri vedi un giocatore alla volta, al tuo livello e vicino a te: like su una foto o su una risposta, match, chat e fissate la partita.`, "Swipe per vedere come funziona. App gratis, link in bio.", HASHTAGS]),
       }
@@ -254,7 +261,7 @@ async function renderSlot(slot, browser) {
       const c = fresh("CURIOSITA", CURIOSITA, w, FP.CURIOSITA)
       const n = c.n ?? CURIOSITA.indexOf(c) + 1
       return {
-        frames: [PO.curiosita({ ...c, n, img: PHOTO }), PO.ctaPoster({ title: pick(CTA_TITLES, w + 1), img: PHOTO })],
+        frames: [PO.curiosita({ ...c, n, img: PHOTO }), PO.ctaPoster({ title: ctaTitle(slot), img: PHOTO })],
         caption: caption([`${FP.CURIOSITA(c)} 🏐`, c.text, "Salvalo per la prossima partita. La partita la trovi su SANDER: link in bio.", HASHTAGS]),
       }
     }
@@ -263,7 +270,7 @@ async function renderSlot(slot, browser) {
       const g = fresh("GLOSSARIO", GLOSSARIO, 0, FP.GLOSSARIO)
       const n = g.n ?? GLOSSARIO.indexOf(g) + 1
       return {
-        frames: [PO.curiosita({ n, label: "Glossario", kicker: "Si dice così", big: g.word, line: g.sound.split(" · ")[1] ?? "", text: `${g.def} «${g.use}»`, img: PHOTO }), PO.ctaPoster({ title: pick(CTA_TITLES, w + 2), img: PHOTO })],
+        frames: [PO.curiosita({ n, label: "Glossario", kicker: "Si dice così", big: g.word, line: g.sound.split(" · ")[1] ?? "", text: `${g.def} «${g.use}»`, img: PHOTO }), PO.ctaPoster({ title: ctaTitle(slot), img: PHOTO })],
         caption: caption([`${FP.GLOSSARIO(g)} 🏐`, g.def, `Si usa così: «${g.use}»`, "Salvalo per la prossima partita. Link in bio.", HASHTAGS]),
       }
     }
@@ -340,39 +347,54 @@ async function renderSlot(slot, browser) {
       // The three steps of a feature go out once; after that, a fresh title for it.
       KEY = `Tutorial ${f.name}: ${f.tutorial[0][1]}`
       if (used(KEY)) return renderSlot({ ...slot, kind: "feature-story" }, browser)
-      return { frames: f.tutorial.map(([img, heading, text], i) => G.storyStep({ n: i + 1, total: 3, heading, text, img: screen(img), featureName: f.name, photo: PHOTO })), caption: "" }
+      return { frames: f.tutorial.map(([img, heading, text], i) => PO.storyStep({ n: i + 1, total: 3, heading, text, img: screen(img), featureName: f.name, photo: PHOTO })), caption: "" }
     }
     case "feature-story": {
       const title = fresh(`titles.${slot.feature}`, f.titles, v + 1, FP.line)
       KEY = `${f.name}: ${FP.line(title)}`
-      return { frames: [G.storyPhone({ metaItems: [f.name, "SANDER", "Gratis"], title, img: screen(f.screen), photo: PHOTO })], caption: "" }
+      return { frames: [PO.storyPhone({ metaItems: [f.name, "SANDER", "Gratis"], title, img: screen(f.screen), photo: PHOTO })], caption: "" }
     }
     case "tonight": {
       const title = fresh("TONIGHT", TONIGHT, w, FP.line)
       KEY = `Venerdì sera: ${FP.line(title)}`
-      return { frames: [G.storyPhone({ metaItems: ["Venerdì sera", "Crea partita"], title, img: screen("crea"), photo: PHOTO })], caption: "" }
+      return { frames: [PO.storyPhone({ metaItems: ["Venerdì sera", "Crea partita"], title, img: screen("crea"), photo: PHOTO })], caption: "" }
     }
     case "weekend-fipav": {
       const inApp = slot.fipavInApp !== false
       const img = inApp ? await liveShot(browser, "/tournaments/fipav", "fipav") : screen("scopri")
-      return { frames: [G.storyList({ photo: PHOTO, metaItems: ["Calendario FIPAV", "Weekend"], title: ["Questo weekend", "si gioca"], rows: varied(slot.events, 4).map(fipavRow), img, note: inApp ? `${slot.total} tornei in Italia · tutti su SANDER` : `${slot.total} tornei in Italia · Fonte: FIPAV` })], caption: "" }
+      return { frames: [PO.storyList({ photo: PHOTO, metaItems: ["Calendario FIPAV", "Weekend"], title: ["Questo weekend", "si gioca"], rows: varied(slot.events, 4).map(fipavRow), img, note: inApp ? `${slot.total} tornei in Italia · tutti su SANDER` : `${slot.total} tornei in Italia · Fonte: FIPAV` })], caption: "" }
     }
     case "weekend-sander":
-      return { frames: [G.storyList({ photo: PHOTO, metaItems: ["Tornei SANDER", "Weekend"], title: ["Questo weekend", "si gioca"], rows: slot.tournaments.map(tourRow), img: await liveShot(browser, `/tournaments/${slot.tournaments[0].id}`, "torneo") })], caption: "" }
+      return { frames: [PO.storyList({ photo: PHOTO, metaItems: ["Tornei SANDER", "Weekend"], title: ["Questo weekend", "si gioca"], rows: slot.tournaments.map(tourRow), img: await liveShot(browser, `/tournaments/${slot.tournaments[0].id}`, "torneo") })], caption: "" }
     case "weekend-matches":
-      return { frames: [G.storyList({ photo: PHOTO, metaItems: ["Partite aperte", "Weekend"], title: ["Questo weekend", "si gioca"], rows: slot.matches.map(matchRow), img: screen("partite"), note: "Entra con un tap su SANDER" })], caption: "" }
+      return { frames: [PO.storyList({ photo: PHOTO, metaItems: ["Partite aperte", "Weekend"], title: ["Questo weekend", "si gioca"], rows: slot.matches.map(matchRow), img: screen("partite"), note: "Entra con un tap su SANDER" })], caption: "" }
     case "countdown": {
       const t = slot.tournament
-      return { frames: [G.storyCountdown({ photo: PHOTO, days: daysBetween(slot.from, t.date), name: t.name, sub: `${dayLabel(t.date)}${t.location ? ` · ${t.location}` : ""}`, img: await liveShot(browser, `/tournaments/${t.id}`, "torneo") })], caption: "" }
+      return { frames: [PO.storyCountdown({ photo: PHOTO, days: daysBetween(slot.from, t.date), name: t.name, sub: `${dayLabel(t.date)}${t.location ? ` · ${t.location}` : ""}`, img: await liveShot(browser, `/tournaments/${t.id}`, "torneo") })], caption: "" }
     }
     case "countdown-fipav": {
       const e = slot.event
       const inApp = slot.fipavInApp !== false
-      return { frames: [G.storyCountdown({ photo: PHOTO, days: daysBetween(slot.from, e.startDate), name: `${e.category} · ${e.city}`, sub: `${dayLabel(e.startDate.slice(0, 10))} · ${inApp ? "Calendario FIPAV su SANDER" : "Fonte: FIPAV"}`, source: "FIPAV", img: inApp ? await liveShot(browser, "/tournaments/fipav", "fipav") : screen("scopri") })], caption: "" }
+      return { frames: [PO.storyCountdown({ photo: PHOTO, days: daysBetween(slot.from, e.startDate), name: `${e.category} · ${e.city}`, sub: `${dayLabel(e.startDate.slice(0, 10))} · ${inApp ? "Calendario FIPAV su SANDER" : "Fonte: FIPAV"}`, source: "FIPAV", img: inApp ? await liveShot(browser, "/tournaments/fipav", "fipav") : screen("scopri") })], caption: "" }
     }
     default:
       throw new Error(`unknown kind ${slot.kind}`)
   }
+}
+
+/** Instagram posts on Buffer since the wave look (04/12/2026), as chain entries: slot id, time, layout.
+ * The layout comes from the weekday (Monday from the caption: FIPAV, curiosity or another look). */
+export function waveFromHistory(posts) {
+  const DAYS = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"]
+  return posts.filter((p) => p.type === "post" && p.dueAt >= "2026-12-04T00:00:00Z").map((p) => {
+    const date = new Date(p.dueAt).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })
+    const dow = new Date(`${date}T12:00:00Z`).getUTCDay(), day = DAYS[dow]
+    const monday = new Date(Date.parse(`${date}T12:00:00Z`) - ((dow + 6) % 7) * 86400000).toISOString().slice(0, 10)
+    const week = isoWeek(monday)
+    const kind = day === "lun" ? (/FIPAV/.test(p.head) ? "fipav-weekend" : /^Lo sapevi/i.test(p.head) ? "curiosita" : "sander-tournament")
+      : { mer: "scopri-poster", gio: "frase", ven: "curiosita", dom: week % 2 === 0 ? "curiosita" : "glossario-poster" }[day] ?? null
+    return { id: `${monday}-${day}-post`, when: `${date}T12:00`, layout: PO.LAYOUT_OF[kind] ?? null, kind, week, day }
+  })
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -384,16 +406,29 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const shot = await browser.newPage()
   const captions = {}
   const skipped = []
-  for (const slot of plan.slots) {
+  // The ribbon chain is rebuilt from the posts already on Buffer, so a fresh machine draws the same crossings.
+  const hist = join(KIT, "work", "history.json")
+  // Same for the real photos: the ones already on Buffer count as used (photos-real.json).
+  if (existsSync(hist)) {
+    const onBuffer = waveFromHistory(JSON.parse(readFileSync(hist, "utf8")).posts ?? []).sort((a, b) => (a.when < b.when ? -1 : 1))
+    replayUsed(onBuffer)
+    PO.seedChain(onBuffer)
+  }
+  // In publishing order: each post's ribbon continues the one of the post published before it.
+  for (const slot of [...plan.slots].sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))) {
     KEY = ""
     let out
     try { out = await renderSlot(slot, browser) } catch (e) {
       if (!(e instanceof NothingNew)) throw e
       skipped.push({ id: slot.id, list: e.message })
+      if (slot.type === "post") PO.unchain(slot.id)
       console.error(`[render] ${slot.id} ${slot.kind}: niente di nuovo in ${e.message}, saltato`)
       continue
     }
-    const { frames, caption: text } = out
+    const { frames } = out
+    // Credit of a real photo at the end of the caption (CC BY asks for it).
+    const credit = slot.type === "post" ? creditFor(slot.id) : null
+    const text = credit ? `${out.caption}\n\n${credit}` : out.caption
     const size = slot.type === "story" ? S : P
     await shot.setViewportSize({ width: size.w, height: size.h })
     const files = []

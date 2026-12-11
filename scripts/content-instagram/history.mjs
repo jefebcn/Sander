@@ -36,4 +36,6 @@ process.stdout.write(JSON.stringify({
   free: Math.max(0, 10 - scheduled.length),
   lastScheduled: last,
   texts: posts.map((p) => p.text).filter(Boolean),
+  // what the wave ribbon chain is rebuilt from (render.mjs → wave.mjs seedChain)
+  posts: posts.map((p) => ({ dueAt: p.dueAt, status: p.status, type: p.metadata?.type ?? null, head: (p.text ?? "").slice(0, 120) })),
 }, null, 2) + "\n")
