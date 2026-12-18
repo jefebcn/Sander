@@ -9,17 +9,22 @@ import { CreateSessionForm } from "@/components/session/CreateSessionForm"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { SignInButton } from "@/components/auth/SignInButton"
 import { db } from "@/lib/db"
+import { getSport } from "@/lib/sportServer"
+import { parseSport } from "@/lib/sport"
+import { cn } from "@/lib/utils"
 
 export default async function NewSessionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string }>
+  searchParams: Promise<{ from?: string; sport?: string }>
 }) {
-  const [authSession, player, { from }] = await Promise.all([
+  const [authSession, player, params, cookieSport] = await Promise.all([
     getCurrentSession(),
     getCurrentPlayer(),
     searchParams,
+    getSport(),
   ])
+  const { from } = params
 
   if (!authSession) {
     return (
@@ -55,6 +60,7 @@ export default async function NewSessionPage({
 
   let presets: {
     format: string
+    sport: string
     location: string
     city: string | null
     paymentType: string
@@ -69,6 +75,7 @@ export default async function NewSessionPage({
         where: { id: from },
         select: {
           format: true,
+          sport: true,
           location: true,
           city: true,
           paymentType: true,
@@ -80,17 +87,20 @@ export default async function NewSessionPage({
       .catch(() => null)
   }
 
-  const title = presets ? "Ricrea Partita" : "Nuova Partita"
+  // A rematch keeps its sport; otherwise ?sport= or the sport in use.
+  const sport = presets ? parseSport(presets.sport) : params.sport ? parseSport(params.sport.toUpperCase()) : cookieSport
+  const padel = sport === "PADEL"
+  const title = presets ? "Ricrea Partita" : padel ? "Nuova partita di padel" : "Nuova Partita"
 
   return (
-    <div className="pb-6">
+    <div className={cn("pb-6", padel && "sport-padel")}>
       <PageHeader title={title} backHref="/sessions" />
       {presets && (
         <p className="px-4 pb-2 text-sm text-[var(--accent)]">
           ↩ Precompilato dalla partita precedente
         </p>
       )}
-      <CreateSessionForm presets={presets ?? undefined} defaultCity={player.homeCity ?? undefined} />
+      <CreateSessionForm presets={presets ?? undefined} defaultCity={player.homeCity ?? undefined} sport={sport} />
     </div>
   )
 }

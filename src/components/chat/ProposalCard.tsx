@@ -17,6 +17,8 @@ export interface ProposalView {
   /** GAME: a 2v2 with the two of you as a pair. TRAINING: just the two of you. */
   kind: "GAME" | "TRAINING"
   focus: string | null
+  /** Padel proposals wear the padel colour. */
+  sport?: "BEACH" | "PADEL"
   mineToAnswer: boolean
   mineSent: boolean
 }
@@ -63,13 +65,14 @@ export function ProposalCard({ p, onAnswered }: { p: ProposalView; onAnswered: (
   }
 
   const open = p.status === "PENDING"
+  const padel = p.sport === "PADEL"
   return (
-    <div className="w-[min(18rem,78vw)] overflow-hidden rounded-2xl bg-[var(--surface-2)] ring-1 ring-[var(--accent-line)]">
+    <div className={cn("w-[min(18rem,78vw)] overflow-hidden rounded-2xl bg-[var(--surface-2)] ring-1 ring-[var(--accent-line)]", padel && "sport-padel")}>
       <div className="bg-[var(--accent-soft)] px-4 py-2">
         <p className="eyebrow text-[var(--accent)]">
           {p.kind === "TRAINING"
             ? p.mineSent ? "Hai proposto un allenamento" : "Ti propone un allenamento"
-            : p.mineSent ? "Hai proposto una partita" : "Ti propone una partita"}
+            : p.mineSent ? `Hai proposto una partita${padel ? " di padel" : ""}` : `Ti propone una partita${padel ? " di padel" : ""}`}
         </p>
       </div>
       <div className="flex flex-col gap-1.5 px-4 py-3 text-white">
@@ -83,8 +86,8 @@ export function ProposalCard({ p, onAnswered }: { p: ProposalView; onAnswered: (
         </p>
         <p className="text-sm text-[var(--muted-text)]">
           {p.kind === "TRAINING"
-            ? `Allenamento a due · ${FOCUS[p.focus ?? "TUTTO"] ?? "Un po' di tutto"}`
-            : "2v2: voi due in coppia, due posti per gli avversari."}
+            ? `Allenamento a due${padel ? " · padel" : ` · ${FOCUS[p.focus ?? "TUTTO"] ?? "Un po' di tutto"}`}`
+            : `${padel ? "Padel 2v2" : "2v2"}: voi due in coppia, due posti per gli avversari.`}
         </p>
       </div>
       {open && p.mineToAnswer && (

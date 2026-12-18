@@ -7,6 +7,7 @@
 import { db } from "@/lib/db"
 import { JOIN_GRACE_MS } from "@/lib/sessionRules"
 import type { GroupGame } from "@/components/scopri/types"
+import type { Sport } from "@/lib/sport"
 
 const DAY = 86_400_000
 
@@ -17,11 +18,13 @@ export async function pairSlotsNear(
   cities: string[],
   now: Date = new Date(),
   take = 5,
+  sport?: Sport,
 ): Promise<GroupGame[]> {
   if (cities.length === 0) return []
   const rows = await db.session.findMany({
     where: {
       status: "OPEN",
+      ...(sport ? { sport } : {}),
       city: { in: cities },
       date: { gte: new Date(now.getTime() + JOIN_GRACE_MS), lte: new Date(now.getTime() + 7 * DAY) },
       participants: { none: { playerId: { in: [meId, partnerId] } } },
@@ -61,7 +64,12 @@ export interface PlayNearby {
 }
 
 /** What a like can turn into around you: pairs to challenge and games that need a pair. */
-export async function playNearby(meId: string, city: string | null, now: Date = new Date()): Promise<PlayNearby | null> {
+export async function playNearby(
+  meId: string,
+  city: string | null,
+  now: Date = new Date(),
+  sport: Sport = "BEACH",
+): Promise<PlayNearby | null> {
   if (!city) return null
   const [pairs, games] = await Promise.all([
     db.duo.count({
@@ -74,6 +82,7 @@ export async function playNearby(meId: string, city: string | null, now: Date = 
     db.session.findMany({
       where: {
         status: "OPEN",
+        sport,
         city,
         date: { gte: new Date(now.getTime() + JOIN_GRACE_MS), lte: new Date(now.getTime() + 3 * DAY) },
         participants: { none: { playerId: meId } },

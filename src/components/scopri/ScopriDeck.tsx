@@ -8,6 +8,7 @@ import { getDeck, skipPlayer } from "@/actions/scopri"
 import { formatWhen } from "@/lib/datetime"
 import { cn } from "@/lib/utils"
 import { ProfileCard } from "./ProfileCard"
+import type { Sport } from "@/lib/sport"
 import { LikeSheet, type LikeResult } from "./LikeSheet"
 import { MatchOverlay } from "./MatchOverlay"
 import { ExtrasSheet } from "./ExtrasSheet"
@@ -45,6 +46,7 @@ export function ScopriDeck({
   myFree,
   me,
   pickId,
+  sport = "BEACH",
 }: {
   initialCards: ScopriCard[]
   initialAllowance: Allowance
@@ -55,6 +57,8 @@ export function ScopriDeck({
   me?: PairSide
   /** «Il più compatibile di oggi»: first in the deck, with its label on top. */
   pickId?: string
+  /** Which deck this is: padel cards show the padel level, not beach role and rating. */
+  sport?: Sport
 }) {
   const [items, setItems] = useState<Item[]>(() => weave(initialCards, games))
   const [allowance, setAllowance] = useState(initialAllowance)
@@ -202,7 +206,8 @@ export function ScopriDeck({
           <Stamp show={drag < -40} text="PASSO" side="right" color="var(--muted-text)" opacity={Math.min(1, -drag / COMMIT)} />
           <ProfileCard
             card={current.card}
-            fit={me ? pairFit(me, current.card) : null}
+            fit={me && sport === "BEACH" ? pairFit(me, current.card) : null}
+            sport={sport}
             onLike={(t) => setTarget(t)}
             onReport={() => setReport(true)}
           />

@@ -6,6 +6,7 @@ import { Calendar, Plus } from "lucide-react"
 import { SessionCard } from "@/components/session/SessionCard"
 import { cn } from "@/lib/utils"
 import { Gabbo } from "@/components/ui/Gabbo"
+import type { Sport } from "@/lib/sport"
 
 const FORMAT_LABEL: Record<string, string> = {
   TWO_VS_TWO: "2v2",
@@ -30,11 +31,14 @@ interface FilterableSessionListProps {
   recentPlayed?: RecentPlayed[]
   /** Shown under the cold-start CTA (server-rendered, e.g. upcoming FIPAV tournaments). */
   emptyExtra?: ReactNode
+  /** Padel is always 2v2: no format filter, padel wording. */
+  sport?: Sport
 }
 
 const playedDay = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", weekday: "short", day: "numeric", month: "short" })
 
-export function FilterableSessionList({ sessions, isLoggedIn = false, recentPlayed = [], emptyExtra }: FilterableSessionListProps) {
+export function FilterableSessionList({ sessions, isLoggedIn = false, recentPlayed = [], emptyExtra, sport = "BEACH" }: FilterableSessionListProps) {
+  const padel = sport === "PADEL"
   const [format, setFormat] = useState("")
 
   const filterFn = (s: Session) => !format || s.format === format
@@ -52,8 +56,8 @@ export function FilterableSessionList({ sessions, isLoggedIn = false, recentPlay
 
   return (
     <>
-      {/* Format filter pills */}
-      <div
+      {/* Format filter pills (beach only: padel is always 2v2) */}
+      {!padel && <div
         className="flex gap-2 px-4 pb-3 overflow-x-auto"
         style={{ scrollbarWidth: "none" }}
       >
@@ -69,7 +73,7 @@ export function FilterableSessionList({ sessions, isLoggedIn = false, recentPlay
             {f === "" ? "Tutti" : FORMAT_LABEL[f]}
           </button>
         ))}
-      </div>
+      </div>}
 
       {/* Session list */}
       <div className="space-y-5 px-4 flex-1">
@@ -125,9 +129,13 @@ export function FilterableSessionList({ sessions, isLoggedIn = false, recentPlay
               /* Cold-start: guide the newcomer instead of dead-ending */
               <>
                 <div>
-                  <p className="font-bold text-white">Nessuna partita aperta adesso</p>
+                  <p className="font-bold text-white">
+                    {padel ? "Nessuna partita di padel aperta adesso" : "Nessuna partita aperta adesso"}
+                  </p>
                   <p className="mt-1 text-sm text-[var(--muted-text)]">
-                    Crea tu la prossima: scegli giorno e campo, i posti liberi li vedono tutti.
+                    {padel
+                      ? "Il padel su SANDER è appena partito: crea tu la prima, scegli giorno e circolo e i posti liberi li vedono tutti."
+                      : "Crea tu la prossima: scegli giorno e campo, i posti liberi li vedono tutti."}
                   </p>
                 </div>
                 <Link

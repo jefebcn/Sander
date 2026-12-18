@@ -15,6 +15,8 @@ import { creditCost } from "@/lib/joinPrice"
 import { pairSlotsNear } from "@/lib/scopri/pairPlay"
 import { teamForPair } from "@/lib/scopri/pairTeam"
 import { RATE_LIMITS, SLOW_DOWN, overLimit, since } from "@/lib/rateLimit"
+import { getSport } from "@/lib/sportServer"
+import { SPORT_TEXT } from "@/lib/sport"
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  "Proponi una partita" in a private chat: a card with when and where.       */
@@ -74,6 +76,8 @@ export async function proposeGameInChat(input: unknown) {
   if (open >= 3) throw new Error("Ci sono già tre proposte in attesa: aspetta una risposta")
 
   const training = data.kind === "TRAINING"
+  const sport = data.sport ?? (await getSport())
+  const padel = sport === "PADEL"
   const proposal = await db.gameProposal.create({
     data: {
       threadId: data.threadId,
@@ -83,15 +87,18 @@ export async function proposeGameInChat(input: unknown) {
       location: data.location,
       city: data.city ?? null,
       kind: data.kind,
+      sport,
       focus: training ? (data.focus ?? "TUTTO") : null,
     },
     select: { id: true },
   })
   const when = formatWhen(data.date)
-  const what = training ? `un allenamento a due (${FOCUS_LABEL[data.focus ?? "TUTTO"]})` : "una partita"
-  await post(data.threadId, me.id, `🏐 Ti propongo ${what}: ${when}, ${data.location}`, proposal.id)
+  const what = training
+    ? `un allenamento a due${padel ? " di padel" : ""} (${FOCUS_LABEL[data.focus ?? "TUTTO"]})`
+    : padel ? "una partita di padel" : "una partita"
+  await post(data.threadId, me.id, `${SPORT_TEXT[sport].emoji} Ti propongo ${what}: ${when}, ${data.location}`, proposal.id)
   await notify([otherId], {
-    title: `${firstName(me)} ti propone ${training ? "un allenamento" : "una partita"}`,
+    title: `${firstName(me)} ti propone ${training ? "un allenamento" : padel ? "una partita di padel" : "una partita"}`,
     body: `${when} · ${data.location}`,
     url: `/messaggi/${data.threadId}`,
   })
@@ -124,10 +131,11 @@ export async function answerGameProposal(input: unknown) {
     const session = await db.session.create({
       data: {
         organizerId: p.fromId,
-        title: `2v2 — ${p.location}`,
+        title: `${p.sport === "PADEL" ? "Padel 2v2" : "2v2"} — ${p.location}`,
         location: p.location,
         city: p.city,
         date: p.date,
+        sport: p.sport,
         format: "TWO_VS_TWO",
         maxPlayers: 4,
         paymentType: "FREE",

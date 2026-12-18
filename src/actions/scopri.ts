@@ -12,7 +12,6 @@ import { promptText } from "@/lib/scopri/prompts"
 import {
   nextLikeSource,
   nextAceSource,
-  mutuallyEligible,
   likeMessage,
   ageOn,
   MIN_AGE,
@@ -29,11 +28,12 @@ import { freeSlotLabel, DISPUTE_DAYS } from "@/lib/scopri/reliability"
 import { PLAY_AGAIN_FLAG_NOS } from "@/lib/scopri/playAgain"
 import { recentNoVoters } from "@/lib/scopri/playAgainServer"
 import { del } from "@vercel/blob"
+import { getSport } from "@/lib/sportServer"
 import {
   loadCardRow,
   readiness,
-  sideOf,
   buildDeck,
+  eligibleFor,
   allowance,
   createMatch,
   postMessages,
@@ -105,7 +105,8 @@ function refreshScopri() {
 export async function getDeck() {
   const now = new Date()
   const me = await requireReadyMe(now)
-  const [cards, left, waiting] = await Promise.all([buildDeck(me, now), allowance(me.id, now), waitingCount(me.id)])
+  const sport = await getSport()
+  const [cards, left, waiting] = await Promise.all([buildDeck(me, now, 12, sport), allowance(me.id, now), waitingCount(me.id)])
   return { cards, allowance: left, gated: waiting >= YOUR_TURN_LIMIT }
 }
 
@@ -119,7 +120,8 @@ export async function sendLike(input: unknown) {
   const to = await loadCardRow(data.toId)
   if (!to || !to.userId || to.discoverProfile?.paused || to.discoverProfile?.suspendedAt || readiness(to, now).length > 0) throw new Error(gone)
   if (await isBlockedPair(me.id, to.id)) throw new Error(gone)
-  if (!mutuallyEligible(sideOf(me), sideOf(to))) throw new Error(gone)
+  // A like is one connection whatever the deck: fine if they fit on either sport.
+  if (!eligibleFor("BEACH", me, to) && !eligibleFor("PADEL", me, to)) throw new Error(gone)
   if ((await waitingCount(me.id)) >= YOUR_TURN_LIMIT) {
     throw new Error("Prima rispondi a chi ti aspetta nei match")
   }
@@ -503,6 +505,8 @@ export async function saveDiscoverSettings(input: unknown) {
     ...(data.prefGender !== undefined ? { prefGender: data.prefGender } : {}),
     ...(data.prefRole !== undefined ? { prefRole: data.prefRole } : {}),
     ...(data.maxGap ? { maxGap: data.maxGap } : {}),
+    ...(data.sports ? { sports: [...new Set(data.sports)] } : {}),
+    ...(data.padelLevel !== undefined ? { padelLevel: data.padelLevel } : {}),
   }
   await db.discoverProfile.upsert({
     where: { playerId: me.id },
@@ -605,14 +609,16 @@ export async function proposeGameTogether(input: unknown) {
   if (!match || match.endedAt || (match.aId !== me.id && match.bId !== me.id)) throw new Error("Match non trovato")
   const otherId = match.aId === me.id ? match.bId : match.aId
   if (await isBlockedPair(me.id, otherId)) throw new Error("Match non trovato")
+  const sport = data.sport ?? (await getSport())
 
   const session = await db.session.create({
     data: {
       organizerId: me.id,
-      title: `2v2 — ${data.location}`,
+      title: `${sport === "PADEL" ? "Padel 2v2" : "2v2"} — ${data.location}`,
       location: data.location,
       city: data.city ?? null,
       date: data.date,
+      sport,
       format: "TWO_VS_TWO",
       maxPlayers: 4,
       paymentType: "FREE",

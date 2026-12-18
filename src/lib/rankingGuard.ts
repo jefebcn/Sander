@@ -16,7 +16,7 @@ export const SAME_OPPONENT_WINDOW_DAYS = 7
 export const TRUST_MIN_DAYS = 7
 export const TRUST_MIN_CO_PLAYERS = 3
 
-export type UnrankedReason = "GUESTS" | "SAME_OPPONENTS" | "VOIDED"
+export type UnrankedReason = "GUESTS" | "SAME_OPPONENTS" | "VOIDED" | "PADEL"
 
 /** Order-free key of two players facing each other. */
 export function pairKey(a: string, b: string): string {
@@ -71,6 +71,8 @@ export function unrankedLabel(reason: string | null | undefined): string | null 
       return `Partita non classificata: contro le stesse persone contano al massimo ${SAME_OPPONENT_WEEKLY_CAP} partite a settimana.`
     case "VOIDED":
       return "Risultato annullato dallo staff SANDER: non conta per la classifica."
+    case "PADEL":
+      return "Partita di padel: il risultato resta salvato, ma le classifiche SANDER sono solo beach volley."
     default:
       return null
   }

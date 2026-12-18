@@ -1,16 +1,24 @@
 import { db } from "@/lib/db"
 import { JOIN_GRACE_MS } from "@/lib/sessionRules"
 import type { GroupGame } from "@/components/scopri/types"
+import type { Sport } from "@/lib/sport"
 
 /**
  * Open matches in your comune in the next three days that still need people:
  * the group side of Scopri, woven into the deck between players.
  */
-export async function openGamesNear(meId: string, city: string | null, now: Date = new Date(), take = 2): Promise<GroupGame[]> {
+export async function openGamesNear(
+  meId: string,
+  city: string | null,
+  now: Date = new Date(),
+  take = 2,
+  sport: Sport = "BEACH",
+): Promise<GroupGame[]> {
   if (!city) return []
   const rows = await db.session.findMany({
     where: {
       status: "OPEN",
+      sport,
       city,
       date: { gte: new Date(now.getTime() + JOIN_GRACE_MS), lte: new Date(now.getTime() + 3 * 86_400_000) },
       organizerId: { not: meId },

@@ -38,6 +38,14 @@ enum SessionStatus {
   CANCELLED
 }
 
+/// SANDER runs two sports side by side: beach volley and padel. Partite,
+/// Scopri decks and proposals are kept apart by sport; ratings and leaderboards
+/// stay beach-only (padel results are saved but never ranked).
+enum Sport {
+  BEACH
+  PADEL
+}
+
 enum SessionFormat {
   TWO_VS_TWO
   THREE_VS_THREE
@@ -666,6 +674,7 @@ model Session {
   city       String?
   date       DateTime
   format     SessionFormat @default(TWO_VS_TWO)
+  sport      Sport         @default(BEACH)
   maxPlayers Int
   courtCost  Int?
   notes      String?
@@ -702,6 +711,7 @@ model Session {
   chatThread     ChatThread?
 
   @@index([status, date])
+  @@index([sport, status, date])
   @@index([status, updatedAt])
   @@index([scoreSubmittedAt])
   @@map("sessions")
@@ -1177,6 +1187,10 @@ model DiscoverProfile {
   lookingFor String[] @default([])
   /// Hidden from Scopri while true (matches and chats stay).
   paused     Boolean  @default(false)
+  /// Sports this player is in the Scopri deck for. Everyone starts on beach.
+  sports     Sport[]  @default([BEACH])
+  /// Self-declared padel level (lib/sport.ts PADEL_LEVELS), shown on padel cards.
+  padelLevel String?
 
   // Dealbreakers, applied both ways: two players see each other only if each
   // one meets the other's.
@@ -1520,6 +1534,7 @@ model GameProposal {
   status      String    @default("PENDING")
   /// GAME (a 2v2 with the two of you as a pair) | TRAINING (just the two of you)
   kind        String    @default("GAME")
+  sport       Sport     @default(BEACH)
   /// For TRAINING: what you work on (PALLEGGIO | SERVIZIO | RICEZIONE | TUTTO).
   focus       String?
   respondedAt DateTime?

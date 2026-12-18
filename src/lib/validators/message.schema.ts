@@ -25,6 +25,8 @@ export const ProposeInChatSchema = z
     /** A 2v2 with the two of you as a pair, or a training just between you two. */
     kind: z.enum(["GAME", "TRAINING"]).default("GAME"),
     focus: z.enum(["PALLEGGIO", "SERVIZIO", "RICEZIONE", "TUTTO"]).optional(),
+    /** Beach volley or padel; left out, the sport you're browsing. */
+    sport: z.enum(["BEACH", "PADEL"]).optional(),
   })
   .strict()
 

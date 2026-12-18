@@ -9,6 +9,7 @@ import { parseCity } from "@/lib/cities"
 import { cn } from "@/lib/utils"
 import { MAX_QUOTA_CENTS, MAX_SC } from "@/lib/sessionLimits"
 import { CityPicker } from "@/components/ui/CityPicker"
+import { SPORT_TEXT, type Sport } from "@/lib/sport"
 
 const FORMATS = [
   { value: "TWO_VS_TWO",     label: "2 vs 2", sub: "4 gioc." },
@@ -89,13 +90,23 @@ function presetsToQuotaDisplay(presets: Presets): string {
   return ""
 }
 
-export function CreateSessionForm({ presets, defaultCity }: { presets?: Presets; defaultCity?: string }) {
+export function CreateSessionForm({
+  presets,
+  defaultCity,
+  sport = "BEACH",
+}: {
+  presets?: Presets
+  defaultCity?: string
+  sport?: Sport
+}) {
+  const padel = sport === "PADEL"
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
+  // Padel is always a doubles: the format grid is hidden and stays 2v2.
   const [format, setFormat] = useState<Format>(
-    (presets?.format as Format | undefined) ?? "TWO_VS_TWO",
+    padel ? "TWO_VS_TWO" : ((presets?.format as Format | undefined) ?? "TWO_VS_TWO"),
   )
   const [location, setLocation] = useState(presets?.location ?? "")
   // The player's home comune is the best first guess; typing a location
@@ -143,6 +154,7 @@ export function CreateSessionForm({ presets, defaultCity }: { presets?: Presets;
           city: city || undefined,
           date: new Date(date),
           format,
+          sport,
           notes: notes || undefined,
           paymentType,
           quotaAmount:
@@ -164,7 +176,13 @@ export function CreateSessionForm({ presets, defaultCity }: { presets?: Presets;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3 px-4 pb-8">
-      {/* Format — first and largest */}
+      {/* Format — first and largest (beach only: padel is always 2 vs 2) */}
+      {padel ? (
+        <div className="flex min-h-[4rem] items-center justify-between rounded-2xl border-2 border-[var(--accent)] bg-[var(--accent)]/10 px-4">
+          <span className="text-lg font-black text-[var(--accent)]">Padel · 2 vs 2</span>
+          <span className="text-sm text-[var(--muted-text)]">4 giocatori</span>
+        </div>
+      ) : (
       <div className="grid grid-cols-3 gap-2">
         {FORMATS.map(({ value, label, sub }) => (
           <button
@@ -183,6 +201,7 @@ export function CreateSessionForm({ presets, defaultCity }: { presets?: Presets;
           </button>
         ))}
       </div>
+      )}
 
       {/* Location — required */}
       <div className="relative">
@@ -200,14 +219,14 @@ export function CreateSessionForm({ presets, defaultCity }: { presets?: Presets;
               if (detected) setCity(detected)
             }
           }}
-          placeholder="Bagno o campo (es. Bagno 26)"
+          placeholder={SPORT_TEXT[sport].venuePlaceholder}
             aria-label="Luogo della partita"
           className="w-full rounded-xl bg-[var(--surface-2)] py-3 pl-9 pr-4 text-base text-[var(--foreground)] placeholder:text-[var(--muted-text)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
         />
       </div>
 
-      {/* Popular bagni quick-pick — keeps locations clean & consistent */}
-      <div className="flex flex-wrap gap-1.5">
+      {/* Popular bagni quick-pick — keeps locations clean & consistent (beach only) */}
+      {!padel && <div className="flex flex-wrap gap-1.5">
         {POPULAR_BAGNI.map((n) => {
           const label = bagnoLabel(n)
           return (
@@ -226,7 +245,7 @@ export function CreateSessionForm({ presets, defaultCity }: { presets?: Presets;
             </button>
           )
         })}
-      </div>
+      </div>}
 
       {/* Recent location pills */}
       {recentLocations.length > 0 && (
@@ -389,7 +408,9 @@ export function CreateSessionForm({ presets, defaultCity }: { presets?: Presets;
                 <p className={cn("text-sm font-bold", matchMode ? "text-[var(--accent)]" : "text-white")}>
                   Modalità multi-partita
                 </p>
-                <p className="text-xs text-[var(--muted-text)]">Le coppie ruotano tra i gironi</p>
+                <p className="text-xs text-[var(--muted-text)]">
+                  {padel ? "Americano: le coppie ruotano tra i turni" : "Le coppie ruotano tra i gironi"}
+                </p>
               </div>
               <div className={cn("h-6 w-10 rounded-full transition-colors", matchMode ? "bg-[var(--accent)]" : "bg-[var(--border)]")}>
                 <div className={cn("mt-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform", matchMode ? "translate-x-4.5 ml-0.5" : "ml-0.5")} />

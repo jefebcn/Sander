@@ -15,3 +15,16 @@ describe("CreateSessionSchema quotaAmount", () => {
     expect(CreateSessionSchema.safeParse({ ...base, paymentType: "SC", quotaAmount: 1001 }).success).toBe(false)
   })
 })
+
+describe("CreateSessionSchema sport", () => {
+  it("defaults to beach volley", () => {
+    const r = CreateSessionSchema.safeParse(base)
+    expect(r.success && r.data.sport).toBe("BEACH")
+  })
+  it("accepts a padel 2v2", () => {
+    expect(CreateSessionSchema.safeParse({ ...base, sport: "PADEL" }).success).toBe(true)
+  })
+  it("rejects padel in any other format", () => {
+    expect(CreateSessionSchema.safeParse({ ...base, sport: "PADEL", format: "THREE_VS_THREE" }).success).toBe(false)
+  })
+})

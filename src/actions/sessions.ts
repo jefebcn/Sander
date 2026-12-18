@@ -36,6 +36,7 @@ import { generateKOTBSchedule } from "@/lib/tournament/kotb"
 import { after } from "next/server"
 import { nudgeForSession } from "@/lib/nudges"
 import { creditCost } from "@/lib/joinPrice"
+import type { Sport } from "@/lib/sport"
 // ─── Push helpers (dynamic import — keeps web-push out of SSR bundle) ────────
 
 type PushPayload = { title: string; body: string; url: string }
@@ -90,8 +91,8 @@ export async function createSession(input: unknown) {
     THREE_VS_THREE: "3v3",
     FOUR_VS_FOUR: "4v4",
   }
-  const autoTitle = data.title?.trim() ||
-    (data.location ? `${FORMAT_LABEL[data.format]} — ${data.location}` : FORMAT_LABEL[data.format])
+  const kind = data.sport === "PADEL" ? `Padel ${FORMAT_LABEL[data.format]}` : FORMAT_LABEL[data.format]
+  const autoTitle = data.title?.trim() || (data.location ? `${kind} — ${data.location}` : kind)
 
   const session = await db.session.create({
     data: {
@@ -101,6 +102,7 @@ export async function createSession(input: unknown) {
       city: data.city ?? null,
       date: data.date,
       format: data.format,
+      sport: data.sport,
       maxPlayers,
       courtCost: data.courtCost ?? null,
       notes: data.notes ?? null,
@@ -126,7 +128,7 @@ export async function createSession(input: unknown) {
   return session
 }
 
-export async function getSessions(playerId?: string) {
+export async function getSessions(playerId?: string, sport: Sport = "BEACH") {
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
 
   const include = {
@@ -145,6 +147,7 @@ export async function getSessions(playerId?: string) {
   const [openSessions, completedSessions] = await Promise.all([
     db.session.findMany({
       where: {
+        sport,
         status: { in: ["OPEN", "FULL"] },
         OR: [
           { date: { gte: publicFrom } },
@@ -157,6 +160,7 @@ export async function getSessions(playerId?: string) {
     playerId
       ? db.session.findMany({
           where: {
+            sport,
             status: "COMPLETED",
             date: { gte: thirtyDaysAgo },
             participants: { some: { playerId } },
@@ -548,6 +552,7 @@ export async function createRematch(sessionId: string): Promise<string> {
       city: original.city,
       date: rematchDate,
       format: original.format,
+      sport: original.sport,
       maxPlayers: original.maxPlayers,
       courtCost: original.courtCost,
       notes: original.notes,

@@ -312,7 +312,7 @@ export async function getThread(input: unknown) {
       createdAt: true,
       senderId: true,
       sender: { select: { firstName: true, name: true } },
-      proposal: { select: { id: true, fromId: true, toId: true, date: true, location: true, city: true, status: true, sessionId: true, kind: true, focus: true } },
+      proposal: { select: { id: true, fromId: true, toId: true, date: true, location: true, city: true, status: true, sessionId: true, kind: true, focus: true, sport: true } },
     },
   })
 
@@ -370,6 +370,7 @@ export async function getThread(input: unknown) {
             sessionId: r.proposal.sessionId,
             kind: r.proposal.kind === "TRAINING" ? ("TRAINING" as const) : ("GAME" as const),
             focus: r.proposal.focus,
+            sport: r.proposal.sport,
             mineToAnswer: r.proposal.toId === me.id,
             mineSent: r.proposal.fromId === me.id,
           }

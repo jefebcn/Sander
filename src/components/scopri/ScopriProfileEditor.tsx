@@ -25,6 +25,7 @@ import type { ScopriCard } from "./types"
 import { resizedPhoto } from "@/lib/photo"
 import { shrinkImage } from "@/lib/shrinkImage"
 import { CityPicker } from "@/components/ui/CityPicker"
+import { PADEL_LEVELS, SPORT_LABEL, SPORTS, type PadelLevel, type Sport } from "@/lib/sport"
 
 export interface EditorData {
   photos: { id: string; url: string }[]
@@ -36,6 +37,9 @@ export interface EditorData {
   role: "BLOCKER" | "DEFENDER"
   side: string | null
   lookingFor: string[]
+  /** Scopri decks you're in: beach volley, padel or both. */
+  sports: Sport[]
+  padelLevel: string | null
   paused: boolean
   prefCities: string[]
   prefGender: string | null
@@ -99,6 +103,8 @@ export function ScopriProfileEditor({ data }: { data: EditorData }) {
   const [role, setRole] = useState(data.role)
   const [side, setSide] = useState<string | null>(data.side)
   const [lookingFor, setLookingFor] = useState<string[]>(data.lookingFor)
+  const [sports, setSports] = useState<Sport[]>(data.sports)
+  const [padelLevel, setPadelLevel] = useState<string | null>(data.padelLevel)
   const [prefCities, setPrefCities] = useState<string[]>(data.prefCities)
   const [prefGender, setPrefGender] = useState<string | null>(data.prefGender)
   const [prefRole, setPrefRole] = useState<"BLOCKER" | "DEFENDER" | null>(data.prefRole)
@@ -148,6 +154,8 @@ export function ScopriProfileEditor({ data }: { data: EditorData }) {
           preferredRole: role,
           side: side as "SINISTRA" | "DESTRA" | "ENTRAMBI" | null,
           lookingFor: lookingFor as LookingFor[],
+          sports,
+          padelLevel: padelLevel as PadelLevel | null,
           prefCities,
           prefGender: prefGender as "Uomo" | "Donna" | null,
           prefRole,
@@ -336,6 +344,37 @@ export function ScopriProfileEditor({ data }: { data: EditorData }) {
               <option value="Altro">Altro</option>
             </select>
           </label>
+          <div>
+            <p className="mb-2 text-sm font-bold text-[var(--muted-text)]">Gioco a</p>
+            <div className="flex flex-wrap gap-2">
+              {SPORTS.map((s) => (
+                <span key={s} className={cn(s === "PADEL" && "sport-padel")}>
+                  <Chip
+                    on={sports.includes(s)}
+                    onClick={() => {
+                      const next = sports.includes(s) ? sports.filter((x) => x !== s) : [...sports, s]
+                      if (next.length > 0) setSports(next)
+                    }}
+                  >
+                    {SPORT_LABEL[s]}
+                  </Chip>
+                </span>
+              ))}
+            </div>
+            <p className="mt-1.5 text-sm text-[var(--muted-text)]">Ti vedono solo nei deck degli sport che scegli.</p>
+          </div>
+          {sports.includes("PADEL") && (
+            <div className="sport-padel">
+              <p className="mb-2 text-sm font-bold text-[var(--muted-text)]">Livello padel</p>
+              <div className="flex flex-wrap gap-2">
+                {PADEL_LEVELS.map((l) => (
+                  <Chip key={l.key} on={padelLevel === l.key} onClick={() => setPadelLevel(padelLevel === l.key ? null : l.key)}>
+                    {l.label}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+          )}
           <div>
             <p className="mb-2 text-sm font-bold text-[var(--muted-text)]">Ruolo</p>
             <div className="flex flex-wrap gap-2">

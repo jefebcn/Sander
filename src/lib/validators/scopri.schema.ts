@@ -4,6 +4,7 @@ import { isPromptKey, LOOKING_FOR_KEYS, SIDE_KEYS } from "@/lib/scopri/prompts"
 import { SHOW_ME_KEYS } from "@/lib/scopri/rules"
 import { ANSWER_MAX, COMMENT_MAX, MAX_PHOTOS, MOTTO_MAX, PROMPT_COUNT } from "@/lib/scopri/rules"
 import { FREE_SLOT_KEYS } from "@/lib/scopri/reliability"
+import { PADEL_LEVEL_KEYS } from "@/lib/sport"
 
 const Id = z.string().trim().min(1).max(64)
 const Comment = z.string().trim().max(COMMENT_MAX).optional()
@@ -52,6 +53,9 @@ export const DiscoverSettingsSchema = z
     prefGender: z.enum(["Uomo", "Donna"]).nullable().optional(),
     prefRole: z.enum(["BLOCKER", "DEFENDER"]).nullable().optional(),
     maxGap: z.number().int().min(100).max(1000).optional(),
+    // Which Scopri decks you're in (at least one) and your padel level.
+    sports: z.array(z.enum(["BEACH", "PADEL"])).min(1, "Scegli almeno uno sport").max(2).optional(),
+    padelLevel: z.enum(PADEL_LEVEL_KEYS).nullable().optional(),
     // "Aperto a conoscersi": the first time needs explicit consent (meetConsent).
     openToMeet: z.boolean().optional(),
     showMe: z.enum(SHOW_ME_KEYS).nullable().optional(),
@@ -88,6 +92,8 @@ export const ProposeGameSchema = z
     location: z.string().trim().min(2).max(100),
     city: z.string().refine(isKnownPlace, "Comune non riconosciuto").optional(),
     date: z.coerce.date(),
+    /** Beach volley or padel; left out, the sport you're browsing. */
+    sport: z.enum(["BEACH", "PADEL"]).optional(),
   })
   .strict()
 
