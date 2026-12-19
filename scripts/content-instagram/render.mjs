@@ -234,6 +234,8 @@ async function renderSlot(slot, browser) {
   if (slot.type === "post" && !past && !slot.photoFile && !existsSync(newPhoto)) realPhoto(slot)
   PHOTO = slot.photoFile ? b64(join(KIT, slot.photoFile), "image/jpeg") : existsSync(newPhoto) ? b64(newPhoto, "image/jpeg") : null /* no AI photos any more (03/12/2026): wave stories show the app in a phone */ ?? (slot.photo ? photoUrl(slot.photo) : null)
   // Poster photo tone: warm, teal, natural or black and white, never the same on two posts in a row.
+  // Padel slots: light blue instead of lime everywhere (Alex, 19/12/2026).
+  PO.sport(String(slot.kind).startsWith("padel") ? "PADEL" : "BEACH")
   PO.tone(PO.TONE_NAMES[(w * 5 + ({ lun: 0, mer: 1, gio: 2, ven: 3, dom: 4 }[slot.day] ?? 0)) % PO.TONE_NAMES.length])
   // Wave ribbon: every post joins the grid chain in publishing order (wave.mjs, work/ribbon-edges.json).
   // Past posts are not published: they do not join the chain (their look may be an old one).

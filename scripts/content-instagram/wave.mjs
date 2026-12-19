@@ -22,12 +22,22 @@ const arr = (x) => (Array.isArray(x) ? x : [x]).filter((v) => v !== undefined &&
 
 // SANDER colours (src/app/globals.css): accent lime, nero, bianco.
 const LIME = "#c6f736", NERO = "#1a1b1e", CREAM = "#efece4"
-const GROUNDS = {
+const BEACH_GROUNDS = {
   dark: { bg: NERO, rib: LIME, ink: "#fff", hi: LIME, logo: "" },
   lime: { bg: LIME, rib: NERO, ink: NERO, hi: NERO, logo: "brightness(0)" },
   cream: { bg: CREAM, rib: LIME, ink: NERO, hi: NERO, logo: "brightness(0)" },
 }
-export const TONE_NAMES = Object.keys(GROUNDS)
+// Padel (Alex, 19/12/2026): light blue wherever beach volley has lime (app: --padel), never lime.
+const AZZURRO = "#5aa9ff"
+const PADEL_GROUNDS = {
+  dark: { bg: NERO, rib: AZZURRO, ink: "#fff", hi: AZZURRO, logo: "brightness(0) invert(1)" },
+  lime: { bg: AZZURRO, rib: NERO, ink: NERO, hi: NERO, logo: "brightness(0)" },
+  cream: { bg: CREAM, rib: AZZURRO, ink: NERO, hi: NERO, logo: "brightness(0)" },
+}
+let GROUNDS = BEACH_GROUNDS
+/** Colours of the slot's sport: "PADEL" swaps every lime for light blue. */
+export const sport = (s) => { GROUNDS = s === "PADEL" ? PADEL_GROUNDS : BEACH_GROUNDS }
+export const TONE_NAMES = Object.keys(BEACH_GROUNDS)
 let TONE = "dark"
 export const tone = (t) => { if (GROUNDS[t]) TONE = t; return TONE }
 const next = (k = 1) => TONE_NAMES[(TONE_NAMES.indexOf(TONE) + k) % TONE_NAMES.length]

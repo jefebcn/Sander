@@ -35,6 +35,8 @@ import { InviteCard } from "@/components/home/InviteCard"
 import { CommunityStrip } from "@/components/home/CommunityStrip"
 import { GuestLanding } from "@/components/home/GuestLanding"
 import { ScopriHomeCard } from "@/components/home/ScopriHomeCard"
+import { PadelHomeCard } from "@/components/home/PadelHomeCard"
+import { getSport } from "@/lib/sportServer"
 import { scopriSummary } from "@/lib/scopri/server"
 import { pendingPlayAgain } from "@/lib/scopri/playAgainServer"
 import { PlayAgainCard } from "@/components/scopri/PlayAgainCard"
@@ -217,7 +219,7 @@ export default async function Home() {
     .sort((a, b) => Number(inHomeCity(b)) - Number(inHomeCity(a)))
   const openMatches = suggested.map((s) => ({
     id: s.id, title: s.title, location: s.location, date: s.date, spotsLeft: s.spotsLeft, familiar: s.familiarity === "known",
-    maxPlayers: s.maxPlayers, players: s.players, price: s.price, creditCost: s.creditCost,
+    maxPlayers: s.maxPlayers, players: s.players, price: s.price, creditCost: s.creditCost, sport: s.sport,
   }))
   const local = suggested.filter(inHomeCity).length
   const railTitle =
@@ -233,6 +235,7 @@ export default async function Home() {
   // "Segna" goes where a score actually gets saved: the match waiting for its
   // result, or the live board of the one being played; else a practice board.
   const scopri = await scopriP
+  const sport = await getSport()
   const playAgain = await playAgainP
   const shop = await shopP
   const score =
@@ -327,6 +330,8 @@ export default async function Home() {
           />
         )
         const scopriCard = scopri && !scopri.minor ? <ScopriHomeCard {...scopri} city={player.homeCity} /> : null
+        // Still on beach volley: padel is one tap away (the card goes once you switch).
+        const padelCard = sport === "BEACH" ? <PadelHomeCard /> : null
         const rail = (eyebrow?: string) =>
           openMatches.length > 0 ? <OpenMatchesRail matches={openMatches} title={railTitle} eyebrow={eyebrow} /> : null
         // Someone who already plays wants their race and the next game first;
@@ -335,6 +340,7 @@ export default async function Home() {
           ? [
               { key: "race", node: race },
               { key: "scopri", node: scopriCard },
+              { key: "padel", node: padelCard },
               { key: "rail", node: rail() },
               { key: "tournament", node: tournament ? <TournamentSpotlight t={tournament} /> : null },
             ]
@@ -342,6 +348,7 @@ export default async function Home() {
               { key: "steps", node: showFirstSteps ? <FirstSteps steps={firstSteps} /> : null },
               { key: "scopri", node: scopriCard },
               { key: "rail", node: rail(nextMatch ? "Posti liberi" : "La tua prima partita") },
+              { key: "padel", node: padelCard },
               // Already signed up: no need to sell SANDER again, just the race once there is one.
               { key: "race", node: isNew ? null : race },
               { key: "tournament", node: tournament ? <TournamentSpotlight t={tournament} /> : null },

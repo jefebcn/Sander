@@ -5,6 +5,7 @@ import { Pill } from "@/components/ui/Pill"
 import { PlayerSlots, type SlotPlayer } from "@/components/ui/PlayerSlots"
 import { CrestHeading } from "./Crest"
 import { QuickJoinButton } from "./QuickJoinButton"
+import { cn } from "@/lib/utils"
 
 export interface OpenMatch {
   id: string
@@ -19,6 +20,8 @@ export interface OpenMatch {
   price: string | null
   /** Credits debited on join: those open the match page instead of joining. */
   creditCost: number
+  /** Padel matches wear the padel colour (light blue), never the beach lime. */
+  sport?: "BEACH" | "PADEL"
 }
 
 /**
@@ -47,12 +50,16 @@ export function OpenMatchesRail({
           return (
             <div
               key={m.id}
-              className="flex w-[14rem] flex-col gap-3 rounded-[var(--radius-lg)] bg-[var(--surface-2)] p-3 ring-1 ring-[var(--crest-hair)]"
+              className={cn(
+                "flex w-[14rem] flex-col gap-3 rounded-[var(--radius-lg)] bg-[var(--surface-2)] p-3 ring-1",
+                m.sport === "PADEL" ? "sport-padel ring-[var(--accent-line)]" : "ring-[var(--crest-hair)]",
+              )}
             >
               <Link href={`/sessions/${m.id}`} className="pressable flex flex-col gap-3 rounded-[var(--radius-md)] p-1">
                 <span className="flex items-center justify-between">
                   <span className="text-sm font-bold text-[var(--muted-text)] first-letter:uppercase">
                     {n === 0 ? "Oggi" : n === 1 ? "Domani" : formatDayShort(m.date)}
+                    {m.sport === "PADEL" && <span className="ml-1.5 font-extrabold text-[var(--accent)]">· Padel</span>}
                   </span>
                   {full ? (
                     <span className="rounded-full bg-[var(--surface-4)] px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide text-white">

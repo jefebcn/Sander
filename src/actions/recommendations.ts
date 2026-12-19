@@ -24,6 +24,8 @@ export interface SuggestedSession {
   spotsLeft: number
   maxPlayers: number
   format: string
+  /** BEACH or PADEL: padel cards wear the padel colour. */
+  sport: "BEACH" | "PADEL"
   familiarity: "known" | "new"  // "known" = player has been to this location
   city: string | null
   /** Who's already in, for the seat circles. */
@@ -111,6 +113,7 @@ export async function getPersonalizedRecommendations(
         city: true,
         date: true,
         format: true,
+        sport: true,
         maxPlayers: true,
         paymentType: true,
         quotaAmount: true,
@@ -136,7 +139,7 @@ export async function getPersonalizedRecommendations(
         ? "known"
         : "new"
       return { id: s.id, title: s.title, location: s.location, city: s.city, date: s.date,
-               spotsLeft, maxPlayers: s.maxPlayers, format: s.format, familiarity,
+               spotsLeft, maxPlayers: s.maxPlayers, format: s.format, sport: s.sport, familiarity,
                players: s.participants.map((p) => ({ name: p.player?.name ?? p.guestName ?? "?", avatarUrl: p.player?.avatarUrl ?? null })),
                price: joinPrice(s), creditCost: creditCost(s) }
     })
