@@ -1,10 +1,17 @@
 import Link from "next/link"
-import { Heart, MessageCircle, Users, Volleyball } from "lucide-react"
+import { ArrowLeftRight, Heart, MessageCircle, Users, Volleyball } from "lucide-react"
+import { cn } from "@/lib/utils"
 import { SCOPRI_PHOTO_BG } from "./photoBanner"
 
 const STEPS = [
   { icon: Heart, title: "Like su quello che ti colpisce", text: "Una foto in campo, una risposta. Con un commento, se vuoi." },
   { icon: MessageCircle, title: "Match e chat", text: "Se ricambia, si apre la chat e proponi la partita in un tocco." },
+  {
+    icon: ArrowLeftRight,
+    title: "Beach volley o padel",
+    text: "Scegli lo sport: ognuno ha i suoi giocatori e le sue partite. Nel padel ti abbiniamo per livello.",
+    padel: true,
+  },
   { icon: Users, title: "Anche in coppia", text: "Formate una coppia e sfidate le altre coppie per il 2v2." },
   { icon: Volleyball, title: "E poi in campo", text: "La partita va in calendario, il risultato sulla tua carta." },
 ]
@@ -24,7 +31,7 @@ export function ScopriGuest() {
       </div>
       <ol className="flex flex-col gap-2">
         {STEPS.map((s, i) => (
-          <li key={s.title} className="flex items-start gap-4 rounded-[var(--radius-md)] bg-[var(--surface-2)] p-4">
+          <li key={s.title} className={cn("flex items-start gap-4 rounded-[var(--radius-md)] bg-[var(--surface-2)] p-4", "padel" in s && "sport-padel")}>
             <span className="num flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-lg text-[var(--accent)]">{i + 1}</span>
             <span>
               <span className="flex items-center gap-2 text-base font-extrabold text-white">

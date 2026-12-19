@@ -103,14 +103,14 @@ export function GuestWelcome() {
         className="relative rounded-t-[2.75rem] bg-[var(--background)] px-6 pb-4 pt-9 text-center"
         style={{ boxShadow: "0 -5px 0 0 var(--accent)" }}
       >
-        <p className="eyebrow text-[var(--muted-text)]">Beach volley · in tutta Italia</p>
+        <p className="eyebrow text-[var(--muted-text)]">Beach volley e padel · in tutta Italia</p>
         <h1 id="welcome-title" className="mt-2 font-hand text-[3.4rem] leading-[0.9] text-white">
           Il campo è lì.
           <br />
           <span className="text-[var(--accent)]">Manchi tu.</span>
         </h1>
         <p className="mx-auto mt-3 max-w-[20rem] text-base leading-snug text-white/75">
-          Il gruppo WhatsApp del beach volley, ma che si organizza da solo: trovi la partita ed entri in un tocco.
+          Il gruppo WhatsApp del beach volley e del padel, ma che si organizza da solo: trovi la partita ed entri in un tocco.
         </p>
         <Link
           href="/auth/signin?mode=register"

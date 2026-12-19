@@ -49,6 +49,8 @@ Orari fissi (Alex, 23/11/2026): **tutti i post alle 12:00, tutte le storie alle 
 | Dom 12:00 | post | glossario da spiaggia nel look poster (settimane dispari) o un'altra curiosità (pari) |
 | Dom 12:30 | storia | countdown al prossimo torneo (SANDER, se no FIPAV con la schermata SANDER) |
 
+**Slot speciali:** `SPECIALS` in `plan.mjs` sostituisce il formato di un giorno preciso (per id slot), con una foto sua (`photoFile`, mai una di `photos-real.json`). Primo uso: lancio del padel domenica 27/12/2026 (post «Ora si gioca anche a padel», foto Higgsfield `photos/padel-lancio.jpg`, e storia con `screens/padel-partite.jpg`), scelta di Alex del 19/12/2026.
+
 Mai più di un giorno senza post. Niente post «numeri della settimana». Titoli e didascalie ruotano di settimana in settimana.
 
 ## Giro (ricarica automatica, ogni sera)

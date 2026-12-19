@@ -83,7 +83,8 @@ export function replayUsed(slots) {
   const list = JSON.parse(readFileSync(LIST, "utf8"))
   let changed = false
   for (const s of slots) {
-    if (list.some((p) => p.used === s.id)) continue
+    // A slot with its own photo (plan.mjs SPECIALS) never takes a real one.
+    if (s.ownPhoto || list.some((p) => p.used === s.id)) continue
     const p = choose(s, list)
     if (p) { p.used = s.id; changed = true }
   }

@@ -22,7 +22,7 @@ import * as N0 from "./formats.mjs"
 import * as G from "./glow.mjs"
 import * as PO from "./wave.mjs" // «wave» look (Alex, 03/12/2026); poster.mjs was the 30/11 look
 import { realPhoto, creditFor, replayUsed } from "./realphoto.mjs"
-import { FEATURE_COVER, isoWeek } from "./plan.mjs"
+import { FEATURE_COVER, isoWeek, SPECIALS } from "./plan.mjs"
 import { fresh, used, NEEDS, NothingNew } from "./fresh.mjs"
 
 // Glow-up (Alex, 23/11/2026): glow.mjs redraws covers, inner slides and stories; since 26/11 every
@@ -231,8 +231,8 @@ async function renderSlot(slot, browser) {
   // Slots already past are not published (publish.mjs skips them): no paid photo for them.
   const past = slot.date && slot.time && Date.parse(`${slot.date}T${slot.time}:00+01:00`) < Date.now()
   // Posts (wave look, 03/12/2026): a real free photo picked by topic (realphoto.mjs), never an AI one.
-  if (slot.type === "post" && !past && !existsSync(newPhoto)) realPhoto(slot)
-  PHOTO = existsSync(newPhoto) ? b64(newPhoto, "image/jpeg") : null /* no AI photos any more (03/12/2026): wave stories show the app in a phone */ ?? (slot.photo ? photoUrl(slot.photo) : null)
+  if (slot.type === "post" && !past && !slot.photoFile && !existsSync(newPhoto)) realPhoto(slot)
+  PHOTO = slot.photoFile ? b64(join(KIT, slot.photoFile), "image/jpeg") : existsSync(newPhoto) ? b64(newPhoto, "image/jpeg") : null /* no AI photos any more (03/12/2026): wave stories show the app in a phone */ ?? (slot.photo ? photoUrl(slot.photo) : null)
   // Poster photo tone: warm, teal, natural or black and white, never the same on two posts in a row.
   PO.tone(PO.TONE_NAMES[(w * 5 + ({ lun: 0, mer: 1, gio: 2, ven: 3, dom: 4 }[slot.day] ?? 0)) % PO.TONE_NAMES.length])
   // Wave ribbon: every post joins the grid chain in publishing order (wave.mjs, work/ribbon-edges.json).
@@ -254,6 +254,22 @@ async function renderSlot(slot, browser) {
           PO.ctaPoster({ title: ctaTitle(slot), img: PHOTO }),
         ],
         caption: caption([`${c.title.join(" ")} 🏐`, `${c.foot.join(" ")} Su Scopri vedi un giocatore alla volta, al tuo livello e vicino a te: like su una foto o su una risposta, match, chat e fissate la partita.`, "Swipe per vedere come funziona. App gratis, link in bio.", HASHTAGS]),
+      }
+    }
+    case "padel-launch": {
+      // One-off (plan.mjs SPECIALS): padel arrives on SANDER, next to beach volley.
+      return {
+        frames: [
+          PO.scopri({ title: ["Ora si gioca", "anche a padel"], kicker: "Novità su Sander", side: "Padel · 2v2 · Gratis", adult: false, img: PHOTO, info: ["Su Sander, gratis", "Partite padel al circolo,", "il compagno per il doppio", "e il tuo livello."] }),
+          PO.infoPoster({ kicker: "Come funziona", title: ["Beach o padel"], items: ["Tocca Padel in Partite o in Scopri", "Crea o entra in una partita al circolo", "Aggiungi il padel e il tuo livello al profilo"], note: "Scopri è per maggiorenni. Le classifiche restano del beach volley.", img: PHOTO }),
+          PO.ctaPoster({ title: ["Racchetta", "in mano."], img: PHOTO }),
+        ],
+        caption: caption([
+          "Ora si gioca anche a padel 🎾",
+          "Su SANDER adesso c'è anche il padel: partite 2 contro 2 al circolo, il compagno per il doppio su Scopri e il tuo livello, da principiante ad agonista. Beach volley e padel viaggiano insieme: un tocco e cambi sport.",
+          "Swipe per vedere come funziona. App gratis, link in bio.",
+          "#padel #padelitalia #sander #beachvolley",
+        ]),
       }
     }
     case "curiosita": {
@@ -354,6 +370,11 @@ async function renderSlot(slot, browser) {
       KEY = `${f.name}: ${FP.line(title)}`
       return { frames: [PO.storyPhone({ metaItems: [f.name, "SANDER", "Gratis"], title, img: screen(f.screen), photo: PHOTO })], caption: "" }
     }
+    case "padel-story": {
+      // One-off (plan.mjs SPECIALS): the padel launch, the Partite screen in padel mode.
+      KEY = "Padel su SANDER: la novità"
+      return { frames: [PO.storyPhone({ metaItems: ["Novità", "Padel"], title: ["Ora anche", "padel"], img: screen("padel-partite") })], caption: "" }
+    }
     case "tonight": {
       const title = fresh("TONIGHT", TONIGHT, w, FP.line)
       KEY = `Venerdì sera: ${FP.line(title)}`
@@ -393,7 +414,10 @@ export function waveFromHistory(posts) {
     const week = isoWeek(monday)
     const kind = day === "lun" ? (/FIPAV/.test(p.head) ? "fipav-weekend" : /^Lo sapevi/i.test(p.head) ? "curiosita" : "sander-tournament")
       : { mer: "scopri-poster", gio: "frase", ven: "curiosita", dom: week % 2 === 0 ? "curiosita" : "glossario-poster" }[day] ?? null
-    return { id: `${monday}-${day}-post`, when: `${date}T12:00`, layout: PO.LAYOUT_OF[kind] ?? null, kind, week, day }
+    const id = `${monday}-${day}-post`
+    const special = SPECIALS[id]
+    if (special) return { id, when: `${date}T12:00`, layout: PO.LAYOUT_OF[special.kind] ?? null, kind: special.kind, week, day, ownPhoto: !!special.photoFile }
+    return { id, when: `${date}T12:00`, layout: PO.LAYOUT_OF[kind] ?? null, kind, week, day }
   })
 }
 

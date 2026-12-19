@@ -264,7 +264,7 @@ const NEXT_DAY = { lun: "mer", mer: "gio", gio: "ven", ven: "dom", dom: "lun" },
 const nextLayout = (id) => DAY_LAYOUT[NEXT_DAY[String(id).split("-")[3]]] ?? "curio"
 
 /** Kind of post → its wave layout (the others carry no ribbon). */
-export const LAYOUT_OF = { curiosita: "curio", "glossario-poster": "curio", "scopri-poster": "scopri", "fipav-weekend": "fipav", frase: "frase" }
+export const LAYOUT_OF = { "padel-launch": "scopri", curiosita: "curio", "glossario-poster": "curio", "scopri-poster": "scopri", "fipav-weekend": "fipav", frase: "frase" }
 /** Rebuilds the chain from the anchor and the posts already on Buffer ([{ id, when, layout }]). */
 export function seedChain(posts) {
   const all = { ...readJ(ANCHOR) }
@@ -352,15 +352,15 @@ ${crest(g)}`)
 }
 
 /** Modalità Scopri: photo blob on top, title in heavy italic, small info list, a curl on the right. */
-export function scopri({ title, kicker, info, img }) {
+export function scopri({ title, kicker, info, img, side = "Beach volley · 2v2 · Gratis", adult = true }) {
   PH = 1350
   const g = TONE, G = GROUNDS[g]; SEED = seedOf(arr(title).join())
   return page(g, `${ribbon(g, "scopri")}
 ${blob(g, img, "left:150px;top:70px;width:800px;height:520px", { shape: 1 })}
-<div class="si" style="position:absolute;left:64px;top:630px;z-index:10;color:${G.hi}">${esc(kicker)} · 18+</div>
+<div class="si" style="position:absolute;left:64px;top:630px;z-index:10;color:${G.hi}">${esc(kicker)}${adult ? " · 18+" : ""}</div>
 <div data-fit="300" style="position:absolute;left:58px;right:60px;top:676px;z-index:10">${lines(title, 112, `color:${G.ink}`)}</div>
 <div style="position:absolute;left:64px;width:560px;top:990px;z-index:10">${arr(info).map((t, i) => `<div class="${i ? "p" : "si"}" style="font-size:24px;line-height:1.3">${i ? "· " : ""}${esc(t)}</div>`).join("")}</div>
-${vert("Beach volley · 2v2 · Gratis", "left:40px;top:560px")}
+${vert(side, "left:40px;top:560px")}
 ${crest(g)}`)
 }
 
