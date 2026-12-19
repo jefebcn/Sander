@@ -22,12 +22,22 @@ const arr = (x) => (Array.isArray(x) ? x : [x]).filter((v) => v !== undefined &&
 
 // SANDER colours (src/app/globals.css): accent lime, nero, bianco.
 const LIME = "#c6f736", NERO = "#1a1b1e", CREAM = "#efece4"
-const GROUNDS = {
+const BEACH_GROUNDS = {
   dark: { bg: NERO, rib: LIME, ink: "#fff", hi: LIME, logo: "" },
   lime: { bg: LIME, rib: NERO, ink: NERO, hi: NERO, logo: "brightness(0)" },
   cream: { bg: CREAM, rib: LIME, ink: NERO, hi: NERO, logo: "brightness(0)" },
 }
-export const TONE_NAMES = Object.keys(GROUNDS)
+// Padel (Alex, 19/12/2026): light blue wherever beach volley has lime (app: --padel), never lime.
+const AZZURRO = "#5aa9ff"
+const PADEL_GROUNDS = {
+  dark: { bg: NERO, rib: AZZURRO, ink: "#fff", hi: AZZURRO, logo: "brightness(0) invert(1)" },
+  lime: { bg: AZZURRO, rib: NERO, ink: NERO, hi: NERO, logo: "brightness(0)" },
+  cream: { bg: CREAM, rib: AZZURRO, ink: NERO, hi: NERO, logo: "brightness(0)" },
+}
+let GROUNDS = BEACH_GROUNDS
+/** Colours of the slot's sport: "PADEL" swaps every lime for light blue. */
+export const sport = (s) => { GROUNDS = s === "PADEL" ? PADEL_GROUNDS : BEACH_GROUNDS }
+export const TONE_NAMES = Object.keys(BEACH_GROUNDS)
 let TONE = "dark"
 export const tone = (t) => { if (GROUNDS[t]) TONE = t; return TONE }
 const next = (k = 1) => TONE_NAMES[(TONE_NAMES.indexOf(TONE) + k) % TONE_NAMES.length]
@@ -264,7 +274,7 @@ const NEXT_DAY = { lun: "mer", mer: "gio", gio: "ven", ven: "dom", dom: "lun" },
 const nextLayout = (id) => DAY_LAYOUT[NEXT_DAY[String(id).split("-")[3]]] ?? "curio"
 
 /** Kind of post → its wave layout (the others carry no ribbon). */
-export const LAYOUT_OF = { curiosita: "curio", "glossario-poster": "curio", "scopri-poster": "scopri", "fipav-weekend": "fipav", frase: "frase" }
+export const LAYOUT_OF = { "padel-launch": "scopri", curiosita: "curio", "glossario-poster": "curio", "scopri-poster": "scopri", "fipav-weekend": "fipav", frase: "frase" }
 /** Rebuilds the chain from the anchor and the posts already on Buffer ([{ id, when, layout }]). */
 export function seedChain(posts) {
   const all = { ...readJ(ANCHOR) }
@@ -352,15 +362,15 @@ ${crest(g)}`)
 }
 
 /** Modalità Scopri: photo blob on top, title in heavy italic, small info list, a curl on the right. */
-export function scopri({ title, kicker, info, img }) {
+export function scopri({ title, kicker, info, img, side = "Beach volley · 2v2 · Gratis", adult = true }) {
   PH = 1350
   const g = TONE, G = GROUNDS[g]; SEED = seedOf(arr(title).join())
   return page(g, `${ribbon(g, "scopri")}
 ${blob(g, img, "left:150px;top:70px;width:800px;height:520px", { shape: 1 })}
-<div class="si" style="position:absolute;left:64px;top:630px;z-index:10;color:${G.hi}">${esc(kicker)} · 18+</div>
+<div class="si" style="position:absolute;left:64px;top:630px;z-index:10;color:${G.hi}">${esc(kicker)}${adult ? " · 18+" : ""}</div>
 <div data-fit="300" style="position:absolute;left:58px;right:60px;top:676px;z-index:10">${lines(title, 112, `color:${G.ink}`)}</div>
 <div style="position:absolute;left:64px;width:560px;top:990px;z-index:10">${arr(info).map((t, i) => `<div class="${i ? "p" : "si"}" style="font-size:24px;line-height:1.3">${i ? "· " : ""}${esc(t)}</div>`).join("")}</div>
-${vert("Beach volley · 2v2 · Gratis", "left:40px;top:560px")}
+${vert(side, "left:40px;top:560px")}
 ${crest(g)}`)
 }
 

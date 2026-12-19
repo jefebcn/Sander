@@ -121,7 +121,7 @@ export function FilterableSessionList({ sessions, isLoggedIn = false, recentPlay
 
         {!anyVisible && (
           <div className="flex flex-col items-center gap-3 px-6 pt-16 text-center">
-            <Gabbo pose="attesa" size={120} />
+            <Gabbo pose={padel ? "padel" : "attesa"} size={120} />
             {format ? (
               /* Filter returned nothing — not a cold-start, keep it simple */
               <p className="text-[var(--muted-text)]">Nessuna partita per questo formato</p>

@@ -10,6 +10,8 @@ const POSES = {
   attesa: { src: "/mascot/gabbo-attesa.webp", width: 480, height: 471 },
   /** Hugging a deflated ball: a lost match, an error. */
   triste: { src: "/mascot/gabbo-triste.webp", width: 276, height: 480 },
+  /** Padel: light blue bandana, racket and ball on a padel court (empty padel screens). */
+  padel: { src: "/mascot/gabbo-padel.webp", width: 468, height: 480 },
   /** Jumping, wings up: level up, a win. */
   vittoria: { src: "/mascot/gabbo-vittoria.webp", width: 457, height: 480 },
 } as const

@@ -39,6 +39,16 @@ export function photoFor(monday, day, type) {
   return weeks >= 0 && i < PHOTOS.order.length ? PHOTOS.order[i] : null
 }
 
+/**
+ * One-off slots that replace the usual format of that day (by slot id).
+ * Padel launch after Christmas (Alex, 19/12/2026): Sunday 27/12 post and story.
+ * photoFile: the slot's own photo (Higgsfield), never a real photo from photos-real.json.
+ */
+export const SPECIALS = {
+  "2026-12-21-dom-post": { kind: "padel-launch", photoFile: "photos/padel-lancio.jpg" },
+  "2026-12-21-dom-story": { kind: "padel-story" },
+}
+
 const DAY = 86_400_000
 const romeDay = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Europe/Rome" })
 const addDays = (ymd, n) => new Date(Date.parse(`${ymd}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10)
@@ -73,7 +83,7 @@ export function plan(data, run, monday) {
   const fipavInApp = !data.fipavSource
   // Fixed times (Alex, 23/11/2026): every post at 12:00, every story at 12:30.
   const slot = (n, day, _time, type, kind, payload = {}, optional = false) =>
-    ({ id: `${monday}-${day}-${type}`, day, date: d(n), time: type === "post" ? "12:00" : "12:30", type, kind, week, optional, photo: photoFor(monday, day, type), ...(kind.includes("fipav") ? { fipavInApp } : {}), ...payload })
+    ({ id: `${monday}-${day}-${type}`, day, date: d(n), time: type === "post" ? "12:00" : "12:30", type, kind, week, optional, photo: photoFor(monday, day, type), ...(kind.includes("fipav") ? { fipavInApp } : {}), ...payload, ...(SPECIALS[`${monday}-${day}-${type}`] ?? {}) })
 
   const slots = []
   if (run === "A") {
