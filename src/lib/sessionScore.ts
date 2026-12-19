@@ -85,6 +85,7 @@ async function applyScoreEffects(sessionId: string) {
     where: { id: sessionId },
     select: {
       matchMode: true,
+      sport: true,
       participants: { select: { playerId: true, team: true } },
       sets: { select: { teamAScore: true, teamBScore: true } },
       sessionMatches: {
@@ -93,6 +94,13 @@ async function applyScoreEffects(sessionId: string) {
       },
     },
   })
+
+  // Ratings, W/L and leaderboards are beach volley only: a padel score is kept
+  // on the match but moves nothing. Not a fair-play issue, so no rating flag.
+  if (session.sport === "PADEL") {
+    await db.session.update({ where: { id: sessionId }, data: { unrankedReason: "PADEL" } })
+    return
+  }
 
   // The sides of each decided match, registered players only (guests can't confirm or be rated).
   const sides: Side[] = []

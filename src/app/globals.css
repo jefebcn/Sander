@@ -71,6 +71,10 @@
   --compete: #ffc247;
   --social: #49d9c9;
   --sand: #f3dcb8;
+  /* Padel: court blue. Swaps in for the lime wherever a padel game or the
+     padel mode is on screen (.sport-padel), so the sport reads at a glance. */
+  --padel: #5aa9ff;
+  --padel-dim: #3d8ff0;
 
   /* Scopri: the match moment and the weekly Ace. */
   --love: #ff4f7b;
@@ -108,6 +112,20 @@
   --dur-fast: 120ms;
   --dur-base: 240ms;
   --dur-slow: 480ms;
+}
+
+/* Padel scope: everything inside reads blue instead of lime. Derived fills
+   are re-declared because a custom property is resolved where it is declared. */
+.sport-padel {
+  --accent: var(--padel);
+  --accent-dim: var(--padel-dim);
+  --play: var(--padel);
+  --tone: var(--padel);
+  --tone-soft: color-mix(in srgb, var(--padel) 14%, transparent);
+  --tone-line: color-mix(in srgb, var(--padel) 32%, transparent);
+  --accent-soft: color-mix(in srgb, var(--padel) 14%, transparent);
+  --accent-line: color-mix(in srgb, var(--padel) 32%, transparent);
+  --shadow-glow: 0 0 0 1px var(--accent-line), 0 14px 36px -10px color-mix(in srgb, var(--padel) 55%, transparent);
 }
 
 /* Area tones — put one on a page or card; children read var(--tone).

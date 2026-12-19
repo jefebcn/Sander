@@ -25,9 +25,13 @@ import { ScopriDeck } from "@/components/scopri/ScopriDeck"
 import { DailyPickCard } from "@/components/scopri/DailyPickCard"
 import { ScopriGuest } from "@/components/scopri/ScopriGuest"
 import { ScopriWelcome } from "@/components/scopri/ScopriWelcome"
+import { SportSwitch } from "@/components/layout/SportSwitch"
+import { getSport } from "@/lib/sportServer"
+import { playsSport } from "@/lib/scopri/server"
+import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = {
-  title: "Scopri — trova con chi giocare a beach volley | SANDER",
+  title: "Scopri — trova con chi giocare a beach volley e padel | SANDER",
   description: "Un giocatore alla volta: like su una foto o su una risposta, match, chat e in campo insieme. Anche in coppia per il 2v2.",
 }
 
@@ -113,20 +117,54 @@ export default async function ScopriPage() {
     )
   }
 
+  const sport = await getSport()
+  const padel = sport === "PADEL"
+
+  // Padel deck, but you haven't said you play padel: one tap to the profile.
+  if (padel && !playsSport(me, "PADEL")) {
+    return (
+      <div className="sport-padel px-4 pb-10">
+        <ScopriNav active="scopri" likes={likes.length} waiting={waiting.length} />
+        <SportSwitch sport={sport} className="pb-4" />
+        <div className="rounded-[var(--radius-lg)] bg-[var(--surface-2)] p-6 text-center ring-1 ring-[var(--accent-line)]">
+          <p className="font-hand text-[2.3rem] text-white">Giochi anche a padel?</p>
+          <p className="mt-2 text-base text-[var(--muted-text)]">
+            Aggiungi il padel al tuo profilo Scopri e il tuo livello: vedrai chi cerca il compagno per il doppio, e loro vedranno te.
+            Match e chat restano gli stessi.
+          </p>
+          <Link href="/scopri/profilo" className="mt-4 inline-flex min-h-[3.5rem] items-center rounded-full bg-[var(--accent)] px-6 text-base font-extrabold text-black">
+            Aggiungi il padel
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
   const [deck, pick, games, nearby] = await Promise.all([
-    buildDeck(me, now),
-    dailyPickFor(me, now),
-    openGamesNear(me.id, me.homeCity, now),
-    playNearby(me.id, me.homeCity, now),
+    buildDeck(me, now, 12, sport),
+    // The daily pick ranks by beach rating and role: beach deck only.
+    padel ? Promise.resolve(null) : dailyPickFor(me, now),
+    openGamesNear(me.id, me.homeCity, now, 2, sport),
+    // Duo challenges are beach volley.
+    padel ? Promise.resolve(null) : playNearby(me.id, me.homeCity, now),
   ])
 
   return (
-    <div className="px-4 pb-10">
+    <div className={cn("px-4 pb-10", padel && "sport-padel")}>
       <ScopriNav active="scopri" likes={likes.length} waiting={waiting.length} />
+      <SportSwitch sport={sport} className="pb-4" />
       <p className="-mt-1 text-base text-white/80 [text-shadow:0_2px_12px_rgb(0_0_0/0.5)]">
-        Beach volley si gioca in due: qui trovi il <strong className="text-white">compagno per il 2v2</strong>, o gli avversari.
+        {padel ? (
+          <>
+            Il padel si gioca in coppia: qui trovi il <strong className="text-white">compagno per il doppio</strong>, o gli avversari.
+          </>
+        ) : (
+          <>
+            Beach volley si gioca in due: qui trovi il <strong className="text-white">compagno per il 2v2</strong>, o gli avversari.
+          </>
+        )}
       </p>
-      <PlayNearbyStrip nearby={nearby} />
+      {padel ? <div className="mb-4" /> : <PlayNearbyStrip nearby={nearby} />}
       {/* Not swiped yet: the pick opens the deck, to swipe like the others (Alex, 28/11/2026). */}
       {pick?.seen && (
         <div className="mb-5">
@@ -140,6 +178,8 @@ export default async function ScopriPage() {
         </div>
       )}
       <ScopriDeck
+        key={sport}
+        sport={sport}
         initialCards={pick && !pick.seen ? [pick.card, ...deck.filter((c) => c.id !== pick.card.id)] : deck.filter((c) => c.id !== pick?.card.id)}
         pickId={pick && !pick.seen ? pick.card.id : undefined}
         initialAllowance={left}

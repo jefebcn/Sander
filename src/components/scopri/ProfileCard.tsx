@@ -9,6 +9,7 @@ import type { ScopriCard, LikeTarget } from "./types"
 import { resizedPhoto } from "@/lib/photo"
 import { shownAffinity } from "@/lib/scopri/score"
 import type { PairFit } from "@/lib/scopri/pairFit"
+import { padelLevelLabel, type Sport } from "@/lib/sport"
 
 /**
  * A player as Scopri shows them: photos and prompt answers woven together,
@@ -22,8 +23,11 @@ export function ProfileCard({
   className,
   compact = false,
   fit,
+  sport = "BEACH",
 }: {
   card: ScopriCard
+  /** On the padel deck the details show the padel level instead of beach role and rating. */
+  sport?: Sport
   /** What the two of you would be on a 2v2 court (partners or opponents). */
   fit?: PairFit | null
   onLike?: (target: LikeTarget) => void
@@ -40,7 +44,7 @@ export function ProfileCard({
   if (first) blocks.push(<PhotoBlock key={`ph-${first.id}`} url={first.url} name={card.name} onLike={onLike && (() => onLike({ kind: "PHOTO", id: first.id, url: first.url }))} />)
   if (prompts[0]) blocks.push(<PromptBlock key={`pr-${prompts[0].id}`} p={prompts[0]} onLike={onLike} />)
   if (photos[0]) blocks.push(<PhotoBlock key={`ph-${photos[0].id}`} url={photos[0].url} name={card.name} onLike={onLike && (() => onLike({ kind: "PHOTO", id: photos[0].id, url: photos[0].url }))} />)
-  blocks.push(<DetailsBlock key="details" card={card} />)
+  blocks.push(<DetailsBlock key="details" card={card} sport={sport} />)
   // What you'd be together on a 2v2 court: right after the first photo, where
   // the floating pass/like buttons don't cover it.
   if (fit) {
@@ -115,7 +119,7 @@ export function ProfileCard({
       </header>
       {(() => {
         // The pair band below already says it when roles complement each other.
-        const reasons = (card.reasons ?? []).filter((r) => !(fit && r === "Muro + difesa"))
+        const reasons = (card.reasons ?? []).filter((r) => !((fit || sport === "PADEL") && r === "Muro + difesa"))
         return reasons.length > 0 && (
         <ul className="flex flex-wrap gap-2 px-1" aria-label="Perché te lo proponiamo">
           {reasons.map((r) => (
@@ -177,9 +181,12 @@ function PromptBlock({ p, onLike }: { p: ScopriCard["prompts"][number]; onLike?:
   )
 }
 
-function DetailsBlock({ card }: { card: ScopriCard }) {
+function DetailsBlock({ card, sport }: { card: ScopriCard; sport: Sport }) {
   const side = sideLabel(card.side)
-  const items: { icon: React.ReactNode; label: string; value: string }[] = [
+  const items: { icon: React.ReactNode; label: string; value: string }[] =
+    sport === "PADEL"
+      ? [{ icon: <Target className="h-5 w-5" aria-hidden="true" />, label: "Livello padel", value: padelLevelLabel(card.padelLevel) ?? "Da scoprire" }]
+      : [
     {
       icon: card.role === "BLOCKER" ? <Hand className="h-5 w-5" aria-hidden="true" /> : <Shield className="h-5 w-5" aria-hidden="true" />,
       label: "Ruolo",
@@ -187,7 +194,7 @@ function DetailsBlock({ card }: { card: ScopriCard }) {
     },
     { icon: <Target className="h-5 w-5" aria-hidden="true" />, label: "Livello", value: `${card.division} · ${card.rating}` },
   ]
-  if (side) items.push({ icon: <ArrowLeftRight className="h-5 w-5" aria-hidden="true" />, label: "Lato", value: side })
+  if (side && sport === "BEACH") items.push({ icon: <ArrowLeftRight className="h-5 w-5" aria-hidden="true" />, label: "Lato", value: side })
   return (
     <div className="rounded-[var(--radius-lg)] bg-[var(--surface-2)] p-4 shadow-[var(--shadow-card)]">
       <dl className="grid grid-cols-2 gap-3">

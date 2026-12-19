@@ -14,6 +14,8 @@ export const CreateSessionSchema = z.object({
     .optional(),
   date: z.coerce.date(),
   format: z.enum(["TWO_VS_TWO", "THREE_VS_THREE", "FOUR_VS_FOUR"]),
+  // Padel is always a doubles (2v2): any other format is rejected below.
+  sport: z.enum(["BEACH", "PADEL"]).optional().default("BEACH"),
   courtCost: z.number().int().min(0).optional(),
   notes: z.string().max(200).optional(),
   paymentType: z.enum(["FREE", "QUOTA", "LOSER_PAYS", "SC"]).default("FREE"),
@@ -22,6 +24,9 @@ export const CreateSessionSchema = z.object({
   loserPays: z.string().max(60).optional(),
   matchMode: z.boolean().optional().default(false),
 }).refine(
+  (d) => d.sport !== "PADEL" || d.format === "TWO_VS_TWO",
+  { message: "Il padel si gioca 2 contro 2", path: ["format"] },
+).refine(
   // A credits match with no price would let everyone in for free.
   (d) => d.paymentType !== "SC" || (d.quotaAmount ?? 0) >= 1,
   { message: "Indica quanti SanderCredits costa la partita", path: ["quotaAmount"] },

@@ -10,6 +10,7 @@ import type { GroupGame } from "@/components/scopri/types"
 import { cn } from "@/lib/utils"
 import { getMyUpcomingSessions, sendMessage } from "@/actions/messages"
 import { CityPicker } from "@/components/ui/CityPicker"
+import { SPORTS, SPORT_LABEL, SPORT_TEXT, sportFromCookieString, type Sport } from "@/lib/sport"
 
 type Sess = Awaited<ReturnType<typeof getMyUpcomingSessions>>[number]
 
@@ -49,6 +50,9 @@ export function ProposeMatchSheet({
   const [city, setCity] = useState("")
   const [kind, setKind] = useState<"GAME" | "TRAINING">("GAME")
   const [focus, setFocus] = useState<"PALLEGGIO" | "SERVIZIO" | "RICEZIONE" | "TUTTO">("TUTTO")
+  // Starts on the sport you're browsing (Beach/Padel switch), changeable here.
+  const [sport, setSport] = useState<Sport>(() => (typeof document === "undefined" ? "BEACH" : sportFromCookieString(document.cookie)))
+  const padel = sport === "PADEL"
   const [proposing, setProposing] = useState(false)
   // "Entrate in coppia": games near you two that miss exactly a pair.
   const [slots, setSlots] = useState<GroupGame[] | null>(null)
@@ -86,7 +90,8 @@ export function ProposeMatchSheet({
         location: location.trim(),
         city: city || undefined,
         kind,
-        focus: kind === "TRAINING" ? focus : undefined,
+        focus: kind === "TRAINING" ? (padel ? "TUTTO" : focus) : undefined,
+        sport,
       })
       onSent()
       onClose()
@@ -187,7 +192,20 @@ export function ProposeMatchSheet({
             </section>
           )}
           {canPropose && (
-            <form onSubmit={sendProposal} className="mb-5 flex flex-col gap-2 rounded-2xl bg-[var(--surface-2)] p-3">
+            <form onSubmit={sendProposal} className={cn("mb-5 flex flex-col gap-2 rounded-2xl bg-[var(--surface-2)] p-3", padel && "sport-padel")}>
+              <div className="grid grid-cols-2 gap-1 rounded-full bg-[var(--surface-3)] p-1" role="group" aria-label="Sport">
+                {SPORTS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    aria-pressed={sport === s}
+                    onClick={() => setSport(s)}
+                    className={cn("min-h-[2.75rem] rounded-full text-sm font-extrabold", sport === s ? "sel-on" : "text-[var(--muted-text)]")}
+                  >
+                    {SPORT_TEXT[s].emoji} {SPORT_LABEL[s]}
+                  </button>
+                ))}
+              </div>
               <div className="grid grid-cols-2 gap-1 rounded-full bg-[var(--surface-3)] p-1" role="group" aria-label="Cosa proponi">
                 {([["GAME", "Partita 2v2"], ["TRAINING", "Allenamento a due"]] as const).map(([k, label]) => (
                   <button
@@ -203,10 +221,12 @@ export function ProposeMatchSheet({
               </div>
               <p className="text-sm text-[var(--muted-text)]">
                 {kind === "GAME"
-                  ? "Scegli quando e dove: se risponde «Ci sto», la partita si crea da sola con voi due in coppia e SANDER cerca gli avversari."
-                  : "Per allenarvi bastate voi due: palleggio, servizio, ricezione. Se risponde «Ci sto», resta segnato qui in chat."}
+                  ? `Scegli quando e dove: se risponde «Ci sto», la partita${padel ? " di padel" : ""} si crea da sola con voi due in coppia e SANDER cerca gli avversari.`
+                  : padel
+                    ? "Per allenarvi bastate voi due: un campo da padel e via. Se risponde «Ci sto», resta segnato qui in chat."
+                    : "Per allenarvi bastate voi due: palleggio, servizio, ricezione. Se risponde «Ci sto», resta segnato qui in chat."}
               </p>
-              {kind === "TRAINING" && (
+              {kind === "TRAINING" && !padel && (
                 <div className="flex flex-wrap gap-2" role="group" aria-label="Su cosa lavorate">
                   {([["PALLEGGIO", "Palleggio"], ["SERVIZIO", "Servizio"], ["RICEZIONE", "Ricezione"], ["TUTTO", "Un po' di tutto"]] as const).map(([k, label]) => (
                     <button
@@ -235,7 +255,7 @@ export function ProposeMatchSheet({
                 <input
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  placeholder="Es. Bagno 26"
+                  placeholder={padel ? "Es. Padel Club, campo 3" : "Es. Bagno 26"}
                   maxLength={100}
                   className="min-h-[3.5rem] rounded-xl bg-[var(--surface-3)] px-3 text-base text-white placeholder:text-[var(--muted-text)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
                 />

@@ -27,6 +27,7 @@ import { dailyPairs } from "./stableMatch"
 import { blockedWith } from "./blocks"
 import { reliabilityPct, isVerified, freeToday, rankKey, VERIFIED_MIN_GAMES, type FreeSlot } from "./reliability"
 import { againPct, againBonus } from "./playAgain"
+import { padelLevelsFit, type Sport } from "@/lib/sport"
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  Scopri on the server: who is in the pool, the deck, matches, daily pick.   */
@@ -85,6 +86,8 @@ export interface ScopriCard {
   freeToday: FreeSlot | null
   /** Share of "rigiocherei" from people who played with them, null below 3 votes. */
   again: number | null
+  /** Self-declared padel level (PADEL_LEVELS key), shown on padel cards. */
+  padelLevel: string | null
   photos: { id: string; url: string }[]
   prompts: { id: string; key: string; question: string; answer: string }[]
   score?: number
@@ -125,6 +128,7 @@ export function toCard(
     openToMeet: viewer ? meetCompatible(viewer, sideOf(row)) : false,
     freeToday: freeToday(row.discoverProfile?.freeDay, row.discoverProfile?.freeSlot, now),
     again: v ? againPct(v.yes, v.no) : null,
+    padelLevel: row.discoverProfile?.padelLevel ?? null,
     photos,
     prompts: row.discoverPrompts.map((p) => ({ id: p.id, key: p.promptKey, question: promptText(p.promptKey), answer: p.answer })),
     ...(score ? { score: score.score, reasons: score.reasons } : {}),
@@ -163,6 +167,26 @@ export function sideOf(row: CardRow): DealbreakerSide {
     showMe: p?.showMe ?? null,
     meetOnly: p?.meetOnly ?? false,
   }
+}
+
+/** Is `row` in the Scopri deck for this sport (everyone without a profile is beach). */
+export function playsSport(row: CardRow, sport: Sport): boolean {
+  return (row.discoverProfile?.sports ?? ["BEACH"]).includes(sport)
+}
+
+/**
+ * Can these two see and like each other on this sport's deck. Beach keeps every
+ * dealbreaker (rating gap, blocker/defender). Padel has its own level instead:
+ * the beach rating and roles mean nothing on a padel court.
+ */
+export function eligibleFor(sport: Sport, me: CardRow, them: CardRow): boolean {
+  if (sport === "BEACH") return mutuallyEligible(sideOf(me), sideOf(them))
+  if (!playsSport(me, "PADEL") || !playsSport(them, "PADEL")) return false
+  const padelSide = (row: CardRow): DealbreakerSide => ({ ...sideOf(row), prefRole: null, maxGap: Number.POSITIVE_INFINITY })
+  return (
+    mutuallyEligible(padelSide(me), padelSide(them)) &&
+    padelLevelsFit(me.discoverProfile?.padelLevel, them.discoverProfile?.padelLevel)
+  )
 }
 
 export function personOf(row: CardRow): DiscoverPerson {
@@ -205,6 +229,8 @@ export interface PoolFilter {
   rating?: { min: number; max: number }
   onlyVerified?: boolean
   onlyFreeDay?: string
+  /** Only people in this sport's deck. */
+  sport?: Sport
 }
 
 /** Rows read at most per pool query: the deck is scored in memory, so it stays bounded. */
@@ -221,7 +247,12 @@ export async function loadPool(now: Date = new Date(), f: PoolFilter = {}): Prom
       homeCity: f.cities?.length ? { in: f.cities } : { not: null },
       birthDate: { not: null, lte: adultBefore },
       discoverProfile: {
-        is: { paused: false, suspendedAt: null, ...(f.onlyFreeDay ? { freeDay: f.onlyFreeDay } : {}) },
+        is: {
+          paused: false,
+          suspendedAt: null,
+          ...(f.onlyFreeDay ? { freeDay: f.onlyFreeDay } : {}),
+          ...(f.sport ? { sports: { has: f.sport } } : {}),
+        },
       },
       discoverPrompts: { some: {} },
       ...(f.exclude?.length ? { id: { notIn: f.exclude } } : {}),
@@ -263,18 +294,28 @@ const MEET_RANK_BONUS = 10
  * The next cards for `me`, best first. Order = affinity, weighted by showing
  * up, verified, and "libero oggi" (see rankKey), with a small daily shuffle.
  */
-export async function buildDeck(me: CardRow, now: Date = new Date(), limit = 12): Promise<ScopriCard[]> {
+export async function buildDeck(
+  me: CardRow,
+  now: Date = new Date(),
+  limit = 12,
+  sport: Sport = "BEACH",
+): Promise<ScopriCard[]> {
+  // Not in this sport's deck yourself: nothing to show (the page offers to join).
+  if (!playsSport(me, sport)) return []
   const hidden = await hiddenFor(me.id, now)
   const p = me.discoverProfile
   const plus = isPlus(plusEnd(p), now)
   const gap = p?.maxGap ?? DEFAULT_MAX_GAP
+  const beach = sport === "BEACH"
   // My own dealbreakers narrow the query; theirs are checked below (mutual).
+  // Beach rating and blocker/defender roles don't apply to padel.
   const pool = await loadPool(now, {
     exclude: [...hidden],
     cities: p?.prefCities,
     gender: p?.prefGender,
-    role: p?.prefRole,
-    rating: { min: me.glickoRating - gap, max: me.glickoRating + gap },
+    role: beach ? p?.prefRole : null,
+    rating: beach ? { min: me.glickoRating - gap, max: me.glickoRating + gap } : undefined,
+    sport: beach ? undefined : sport,
     onlyVerified: plus && p?.onlyVerified,
     onlyFreeDay: plus && p?.onlyFreeToday ? dayKey(now) : undefined,
   })
@@ -284,7 +325,7 @@ export async function buildDeck(me: CardRow, now: Date = new Date(), limit = 12)
   const meFree = freeToday(me.discoverProfile?.freeDay, me.discoverProfile?.freeSlot, now)
   const day = dayKey(now)
   return pool
-    .filter((r) => !hidden.has(r.id) && mutuallyEligible(meSide, sideOf(r)))
+    .filter((r) => !hidden.has(r.id) && playsSport(r, sport) && eligibleFor(sport, me, r))
     .filter((r) => !(plus && p?.onlyVerified) || isVerified(r.sessionsPlayed, reliabilityOf(r)))
     .map((r) => {
       const s = discoverScore(mePerson, personOf(r))

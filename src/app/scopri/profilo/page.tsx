@@ -45,6 +45,8 @@ export default async function ScopriProfilePage() {
             role: me.preferredRole,
             side: p?.side ?? null,
             lookingFor: p?.lookingFor ?? [],
+            sports: p?.sports ?? ["BEACH"],
+            padelLevel: p?.padelLevel ?? null,
             paused: p?.paused ?? false,
             prefCities: p?.prefCities ?? [],
             prefGender: p?.prefGender ?? null,

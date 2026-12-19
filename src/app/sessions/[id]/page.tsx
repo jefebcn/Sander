@@ -32,6 +32,7 @@ import { ScoreConfirmBanner } from "@/components/session/ScoreConfirmBanner"
 import { autoConfirmAt, scoreConfirmers, scoreState } from "@/lib/scoreConfirm"
 import { unrankedLabel } from "@/lib/rankingGuard"
 import { isAdminEmail } from "@/lib/isAdmin"
+import { cn } from "@/lib/utils"
 
 export async function generateMetadata(
   { params }: { params: Promise<{ id: string }> }
@@ -47,7 +48,7 @@ export async function generateMetadata(
     openGraph: {
       title,
       description: session
-        ? `${session.location} · Unisciti alla partita su SANDER 🏐`
+        ? `${session.location} · Unisciti alla partita su SANDER ${session.sport === "PADEL" ? "🎾" : "🏐"}`
         : "Beach Volleyball Tournament Manager",
       images: [{ url: ogUrl, width: 1200, height: 630, alt: title }],
     },
@@ -170,7 +171,7 @@ export default async function SessionPage({
       : null
 
   return (
-    <div className="pb-6">
+    <div className={cn("pb-6", session.sport === "PADEL" && "sport-padel")}>
       <PageHeader
         title={session.title}
         backHref="/sessions"
@@ -193,6 +194,7 @@ export default async function SessionPage({
               </p>
             </div>
             <div className="flex flex-wrap justify-end gap-1.5">
+              {session.sport === "PADEL" && <Pill tone="play">Padel</Pill>}
               <Pill tone="play">{FORMAT_LABEL[session.format]}</Pill>
               {costPerPlayer && (
                 <Pill tone="sand">

@@ -17,6 +17,8 @@ interface SessionCardProps {
     location: string
     date: Date
     format: string
+    /** PADEL games wear the padel blue and a "Padel" tag. */
+    sport?: string | null
     maxPlayers: number
     courtCost: number | null
     paymentType?: string | null
@@ -47,11 +49,15 @@ export function SessionCard({ session }: SessionCardProps) {
   // Still OPEN/FULL but the date has passed: it is not joinable, it is waiting
   // to be closed. The badge must not keep advertising it as open.
   const isExpired = dateObj <= new Date()
+  const padel = session.sport === "PADEL"
 
   return (
     <Link
       href={`/sessions/${session.id}`}
-      className="pressable flex min-h-[5rem] items-center gap-4 rounded-[var(--radius-lg)] bg-[var(--surface-2)] px-4 py-3 shadow-[var(--shadow-card)] active:bg-[var(--surface-3)]"
+      className={cn(
+        "pressable flex min-h-[5rem] items-center gap-4 rounded-[var(--radius-lg)] bg-[var(--surface-2)] px-4 py-3 shadow-[var(--shadow-card)] active:bg-[var(--surface-3)]",
+        padel && "sport-padel ring-1 ring-[var(--accent-line)]",
+      )}
     >
       {/* Date column */}
       <div className="flex w-14 shrink-0 flex-col items-center">
@@ -71,6 +77,11 @@ export function SessionCard({ session }: SessionCardProps) {
             <Users className="h-3.5 w-3.5" aria-hidden="true" />
             {FORMAT_LABEL[session.format]}
           </span>
+          {padel && (
+            <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide text-[var(--accent)]">
+              Padel
+            </span>
+          )}
         </div>
       </div>
 

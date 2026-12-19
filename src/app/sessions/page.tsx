@@ -12,20 +12,24 @@ import { QuickActionsButton } from "@/components/layout/QuickActionsButton"
 import { SectionTabs, PLAY_TABS } from "@/components/layout/SectionTabs"
 import { db } from "@/lib/db"
 import { FipavUpcoming } from "@/components/fipav/FipavUpcoming"
+import { SportSwitch } from "@/components/layout/SportSwitch"
+import { getSport } from "@/lib/sportServer"
+import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = {
-  title: "Partite di beach volley vicino a te | SANDER",
+  title: "Partite di beach volley e padel vicino a te | SANDER",
   description:
-    "Trova una partita di beach volley con un posto libero vicino a te, o creane una: 2v2, 3v3, 4v4.",
+    "Trova una partita di beach volley o di padel con un posto libero vicino a te, o creane una.",
 }
 
 export default async function SessionsPage() {
-  const currentPlayer = await getCurrentPlayer()
+  const [currentPlayer, sport] = await Promise.all([getCurrentPlayer(), getSport()])
+  const padel = sport === "PADEL"
   const [sessions, recent] = await Promise.all([
-    getSessions(currentPlayer?.id),
+    getSessions(currentPlayer?.id, sport),
     // Shown only when nothing is open: proof that people play here.
     db.session.findMany({
-      where: { status: "COMPLETED" },
+      where: { status: "COMPLETED", sport },
       orderBy: { date: "desc" },
       take: 5,
       select: { id: true, title: true, location: true, city: true, date: true, _count: { select: { participants: true } } },
@@ -40,10 +44,11 @@ export default async function SessionsPage() {
   }))
 
   return (
-    <div className="flex flex-col pb-6">
+    <div className={cn("flex flex-col pb-6", padel && "sport-padel")}>
 
       <PageHeader eyebrow="Gioca" title="Partite" tone="play" action={<div className="flex items-center gap-2"><SessionsInfoSheet /><QuickActionsButton /></div>} />
-      <SectionTabs items={PLAY_TABS} active="partite" className="pb-4" />
+      <SectionTabs items={PLAY_TABS} active="partite" className="pb-3" />
+      <SportSwitch sport={sport} className="pb-4" />
 
       {/* ── CTA ───────────────────────────────────────────────── */}
       {currentPlayer ? (
@@ -53,16 +58,16 @@ export default async function SessionsPage() {
             className="btn btn-primary flex-1"
           >
             <Plus className="h-5 w-5" />
-            Crea una partita
+            {padel ? "Crea una partita di padel" : "Crea una partita"}
           </Link>
-          <Link
+          {!padel && <Link
             href="/segna"
             title="Tabellone libero: conta i punti senza registrare il risultato"
             className="btn btn-secondary px-5"
           >
             <Gauge className="h-5 w-5" />
             Tabellone
-          </Link>
+          </Link>}
         </div>
       ) : (
         /* Logged-out newcomer: one clear primary action, not the power-user "Segna" */
@@ -83,7 +88,8 @@ export default async function SessionsPage() {
         sessions={sessions.map((s) => ({ ...s, status: s.status as "OPEN" | "FULL" | "COMPLETED" | "CANCELLED" }))}
         isLoggedIn={!!currentPlayer}
         recentPlayed={recentPlayed}
-        emptyExtra={<FipavUpcoming />}
+        sport={sport}
+        emptyExtra={padel ? undefined : <FipavUpcoming />}
       />
     </div>
   )
