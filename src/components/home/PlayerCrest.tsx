@@ -1,6 +1,5 @@
 import Link from "next/link"
 import { CountUp } from "@/components/ui/CountUp"
-import { StatsInfoSheet } from "./StatsInfoSheet"
 import { LevelRing } from "./LevelRing"
 
 export interface PlayerCrestData {
@@ -8,25 +7,21 @@ export interface PlayerCrestData {
   firstName: string
   initials: string
   avatarUrl: string | null
-  title: string
   level: number
   /** 0–100 through the current level. */
   xpPct: number
-  /** Matches (10 XP each) still needed for the next level. */
-  matchesToLevel: number
   isNew: boolean
   sessions: number
   winPct: number
   /** Rating in points, the unit of every board and of the match recap. */
   rating: number
-  division: { name: string; color: string; next: string | null; pointsToNext: number | null }
   insight: string | null
 }
 
 /**
  * You, written on the beach photo at the top of the home: greeting, your name
  * by hand, the level ring on the right and one line of numbers. No box around
- * it: the photo is the card.
+ * it: the photo is the card. Level, division and town are in "La tua corsa".
  */
 export function PlayerCrest({ p }: { p: PlayerCrestData }) {
   return (
@@ -38,17 +33,6 @@ export function PlayerCrest({ p }: { p: PlayerCrestData }) {
         </div>
         <LevelRing level={p.level} pct={p.xpPct} avatarUrl={p.avatarUrl} initials={p.initials} size={72} />
       </Link>
-
-      {/* Titles and divisions mean nothing before the first game. */}
-      {!p.isNew && (
-        <p className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full bg-[var(--accent)] px-2.5 py-1 text-xs font-extrabold text-black [text-shadow:none]">{p.title}</span>
-          <span className="flex items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1 text-xs font-extrabold text-white ring-1 ring-white/15">
-            <span className="h-2 w-2 rounded-full" style={{ background: p.division.color }} aria-hidden="true" />
-            {p.division.name}
-          </span>
-        </p>
-      )}
 
       {p.isNew ? (
         <p className="mt-3 text-base leading-snug text-white/90">
@@ -67,23 +51,6 @@ export function PlayerCrest({ p }: { p: PlayerCrestData }) {
             {p.rating}
           </Stat>
         </dl>
-      )}
-
-      {!p.isNew && (
-        <div className="mt-3 flex items-center gap-2">
-          <Link href="/level-info" className="flex min-h-[2.75rem] flex-1 flex-col justify-center gap-1.5">
-            <span className="flex items-baseline justify-between text-sm">
-              <span className="font-bold text-white">Livello {p.level}</span>
-              <span className="text-white/75">
-                {p.matchesToLevel} {p.matchesToLevel === 1 ? "partita" : "partite"} al liv {p.level + 1}
-              </span>
-            </span>
-            <span className="block h-1.5 overflow-hidden rounded-full bg-white/20" aria-hidden="true">
-              <span className="xp-bar-fill block h-full rounded-full bg-[var(--accent)]" style={{ width: `${Math.max(4, p.xpPct)}%` }} />
-            </span>
-          </Link>
-          <StatsInfoSheet />
-        </div>
       )}
 
       {p.insight && <p className="mt-2 text-sm font-semibold text-[var(--accent)]">{p.insight}</p>}

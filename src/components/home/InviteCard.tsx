@@ -1,40 +1,27 @@
 import Link from "next/link"
-import { UserPlus } from "lucide-react"
+import { ChevronRight, UserPlus } from "lucide-react"
 import { INVITEE_SC, INVITER_SC } from "@/lib/referral"
 import { nextInviteMilestone } from "@/lib/inviteMilestones"
 
-/** Bring-a-friend nudge with visible progress toward the next badge. */
+/** Bring-a-friend, in one row; the progress towards the badges is on the invite page. */
 export function InviteCard({ invited }: { invited: number }) {
   const next = nextInviteMilestone(invited)
-  const prevAt = next?.prevAt ?? 0
-  const pct = next ? Math.round(((invited - prevAt) / (next.at - prevAt)) * 100) : 100
   return (
     <Link
       href="/profile?tab=invita"
-      className="pressable tone-social relative block overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-2)] p-5 ring-1 ring-[var(--crest-hair)]"
+      className="pressable tone-social flex min-h-[4.5rem] items-center gap-4 rounded-[var(--radius-lg)] bg-[var(--surface-2)] p-4 ring-1 ring-[var(--crest-hair)]"
     >
-      <div className="relative flex items-start gap-4">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--tone-soft)] text-[var(--tone)]">
-          <UserPlus className="h-6 w-6" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="eyebrow text-[var(--tone)]">Porta un amico in spiaggia</p>
-          <p className="text-base font-extrabold leading-snug text-white">
-            +{INVITER_SC} crediti a te, +{INVITEE_SC} a chi inviti, alla sua prima partita
-          </p>
-          <p className="text-sm text-[var(--muted-text)]">
-            {next
-              ? `${invited} ${invited === 1 ? "amico invitato" : "amici invitati"} · ${next.at - invited} al badge "${next.title}"`
-              : `${invited} amici invitati · hai tutti i badge`}
-          </p>
-        </div>
-      </div>
-      <div className="relative mt-4 h-2 overflow-hidden rounded-full bg-[var(--surface-4)]" aria-hidden="true">
-        <div className="xp-bar-fill h-full rounded-full bg-[var(--social)]" style={{ width: `${Math.max(4, pct)}%` }} />
-      </div>
-      <span className="relative mt-4 flex min-h-[3.5rem] items-center justify-center rounded-[var(--radius-md)] text-base font-extrabold text-white ring-1 ring-[var(--crest-hair)]">
-        Invita ora
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--tone-soft)] text-[var(--tone)]">
+        <UserPlus className="h-6 w-6" aria-hidden="true" />
       </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-extrabold text-white">Porta un amico</span>
+        <span className="block text-sm leading-snug text-[var(--muted-text)]">
+          +{INVITER_SC} crediti a te, +{INVITEE_SC} a chi inviti
+          {invited > 0 && next ? ` · ${next.at - invited} al badge "${next.title}"` : ""}
+        </span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-[var(--tone)]" aria-hidden="true" />
     </Link>
   )
 }

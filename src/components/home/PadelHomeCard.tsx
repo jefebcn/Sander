@@ -32,18 +32,18 @@ export function PadelHomeCard() {
       onClick={open}
       disabled={pending}
       aria-label="Novità: padel. Apri le partite di padel"
-      className="sport-padel pressable relative flex min-h-[18rem] w-full flex-col justify-end overflow-hidden rounded-[var(--radius-lg)] p-5 text-left shadow-[var(--shadow-card)] ring-1 ring-[var(--accent-line)]"
+      className="sport-padel pressable flex min-h-[7.5rem] w-full items-center gap-3 overflow-hidden rounded-[var(--radius-lg)] p-4 text-left shadow-[var(--shadow-card)] ring-1 ring-[var(--accent-line)]"
       style={{
         background:
-          "linear-gradient(180deg, rgb(0 0 0 / 0.1) 0%, rgb(0 0 0 / 0.72) 36%, rgb(0 0 0 / 0.92) 100%), url(/bg/padel-pair.webp) center 30% / cover",
+          "linear-gradient(90deg, rgb(0 0 0 / 0.88) 35%, rgb(0 0 0 / 0.35) 100%), url(/bg/padel-pair.webp) right 32% / cover",
       }}
     >
-      <p className="eyebrow self-start rounded-full bg-black/75 px-3 py-1.5 text-[var(--accent)]">Novità · Padel</p>
-      <p className="font-hand mt-2 text-[2.1rem] leading-tight text-white">Ora si gioca anche a padel</p>
-      <p className="mt-1 text-base text-white/85">Partite 2v2 al circolo e il compagno per il doppio, al tuo livello.</p>
-      <span className="mt-4 flex min-h-[3.5rem] items-center gap-1 self-start rounded-full bg-[var(--accent)] px-6 text-base font-extrabold text-black">
-        {pending ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null}
-        Prova il padel <ChevronRight className="h-5 w-5" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="eyebrow block text-[var(--accent)]">Novità · Padel</span>
+        <span className="font-hand mt-1 block text-[1.75rem] leading-[1.05] text-white">Ora si gioca anche a padel</span>
+      </span>
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-black">
+        {pending ? <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" /> : <ChevronRight className="h-6 w-6" aria-hidden="true" />}
       </span>
     </button>
   )
