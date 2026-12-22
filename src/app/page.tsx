@@ -367,7 +367,7 @@ export default async function Home() {
       <section {...rise()} aria-labelledby="discover-title">
         <div className="tone-compete flex flex-col gap-3">
           <CrestHeading id="discover-title" eyebrow="Classifiche" title="Esplora" />
-          <div className="rail -mx-4 flex gap-2 overflow-x-auto px-4">
+          <div className="rail -mx-4 gap-2 px-4 [--rail-pad:1rem]">
             {[
               { href: "/settimana", icon: TrendingUp, label: "La settimana" },
               { href: "/stagione", icon: Waves, label: "Stagione" },

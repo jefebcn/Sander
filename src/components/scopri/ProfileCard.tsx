@@ -24,6 +24,8 @@ export function ProfileCard({
   compact = false,
   fit,
   sport = "BEACH",
+  cover = false,
+  badge,
 }: {
   card: ScopriCard
   /** On the padel deck the details show the padel level instead of beach role and rating. */
@@ -34,6 +36,10 @@ export function ProfileCard({
   /** Shows "Segnala o blocca" under the card. */
   onReport?: () => void
   className?: string
+  /** The deck: the first photo opens the card, with the name on it. Its like is the big floating heart. */
+  cover?: boolean
+  /** A label on the cover, e.g. «Il più compatibile di oggi». */
+  badge?: string
   /** Fewer blocks (e.g. inside "Ti vogliono"). */
   compact?: boolean
 }) {
@@ -41,7 +47,7 @@ export function ProfileCard({
   const prompts = card.prompts
   // Photo, prompt, photo, details, prompt, photo, prompt, the rest.
   const blocks: React.ReactNode[] = []
-  if (first) blocks.push(<PhotoBlock key={`ph-${first.id}`} url={first.url} name={card.name} onLike={onLike && (() => onLike({ kind: "PHOTO", id: first.id, url: first.url }))} />)
+  if (first && !cover) blocks.push(<PhotoBlock key={`ph-${first.id}`} url={first.url} name={card.name} onLike={onLike && (() => onLike({ kind: "PHOTO", id: first.id, url: first.url }))} />)
   if (prompts[0]) blocks.push(<PromptBlock key={`pr-${prompts[0].id}`} p={prompts[0]} onLike={onLike} />)
   if (photos[0]) blocks.push(<PhotoBlock key={`ph-${photos[0].id}`} url={photos[0].url} name={card.name} onLike={onLike && (() => onLike({ kind: "PHOTO", id: photos[0].id, url: photos[0].url }))} />)
   blocks.push(<DetailsBlock key="details" card={card} sport={sport} />)
@@ -49,7 +55,7 @@ export function ProfileCard({
   // the floating pass/like buttons don't cover it.
   if (fit) {
     const rival = fit.kind === "rival"
-    blocks.splice(first ? 1 : 0, 0, (
+    blocks.splice(first && !cover ? 1 : 0, 0, (
       <div
         key="fit"
         className={cn(
@@ -78,6 +84,10 @@ export function ProfileCard({
 
   return (
     <article className={cn("flex flex-col gap-3", className)} aria-label={`Profilo di ${card.name}`}>
+      {cover && first ? (
+        <CoverPhoto card={card} photo={first} sport={sport} badge={badge} />
+      ) : (
+        <>
       <header className="flex items-end justify-between gap-3 px-1">
         <div className="min-w-0">
           <h2 className="font-hand flex items-center gap-2 text-[2.75rem] leading-none text-white">
@@ -98,16 +108,7 @@ export function ProfileCard({
                 <MapPin className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" /> {card.homeCity}
               </span>
             )}
-            {card.freeToday && (
-              <span className="flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--lime)_16%,transparent)] px-2.5 py-0.5 text-sm font-extrabold text-[var(--lime)]">
-                <Sun className="h-4 w-4" aria-hidden="true" /> Libero oggi · {freeSlotLabel(card.freeToday).toLowerCase()}
-              </span>
-            )}
-            {card.openToMeet && (
-              <span className="flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--love)_16%,transparent)] px-2.5 py-0.5 text-sm font-extrabold text-[var(--love)]">
-                <Sparkles className="h-4 w-4" aria-hidden="true" /> Aperto a conoscersi
-              </span>
-            )}
+            <TodayChips card={card} />
           </p>
         </div>
         {shownAffinity(card.score) !== null && (
@@ -117,6 +118,13 @@ export function ProfileCard({
           </div>
         )}
       </header>
+        </>
+      )}
+      {cover && first && (card.freeToday || card.openToMeet) && (
+        <p className="flex flex-wrap gap-2 px-1">
+          <TodayChips card={card} />
+        </p>
+      )}
       {(() => {
         // The pair band below already says it when roles complement each other.
         const reasons = (card.reasons ?? []).filter((r) => !((fit || sport === "PADEL") && r === "Muro + difesa"))
@@ -141,6 +149,82 @@ export function ProfileCard({
         </button>
       )}
     </article>
+  )
+}
+
+/** «Libero oggi» and «Aperto a conoscersi». */
+function TodayChips({ card }: { card: ScopriCard }) {
+  return (
+    <>
+      {card.freeToday && (
+        <span className="flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-sm font-extrabold text-[var(--accent)]">
+          <Sun className="h-4 w-4" aria-hidden="true" /> Libero oggi · {freeSlotLabel(card.freeToday).toLowerCase()}
+        </span>
+      )}
+      {card.openToMeet && (
+        <span className="flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--love)_16%,transparent)] px-2.5 py-0.5 text-sm font-extrabold text-[var(--love)]">
+          <Sparkles className="h-4 w-4" aria-hidden="true" /> Aperto a conoscersi
+        </span>
+      )}
+    </>
+  )
+}
+
+/**
+ * The first photo as a cover, with who they are written on it: name, age,
+ * comune, role and level. It never grows past what fits between the menu and
+ * the pass/like buttons, so on any phone the person is what you see first.
+ */
+function CoverPhoto({ card, photo, sport, badge }: { card: ScopriCard; photo: ScopriCard["photos"][number]; sport: Sport; badge?: string }) {
+  const level = sport === "PADEL" ? padelLevelLabel(card.padelLevel) : `${card.role === "BLOCKER" ? "Muro" : "Difesa"} · ${card.division}`
+  const affinity = shownAffinity(card.score)
+  return (
+    <div className="film relative overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-2)] shadow-[var(--shadow-card)]">
+      <img
+        src={resizedPhoto(photo.url, "full")}
+        alt={`Foto di ${card.name}`}
+        draggable={false}
+        fetchPriority="high"
+        className="aspect-[4/5] max-h-[calc(100dvh-25rem)] min-h-[17rem] w-full select-none object-cover object-[center_30%]"
+      />
+      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 z-[2] h-3/5 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
+      {(badge || affinity !== null) && (
+        <div className="absolute inset-x-3 top-3 z-[3] flex items-start justify-between gap-2">
+          {badge ? (
+            <span className="flex items-center gap-1 rounded-full bg-black/70 px-3 py-1.5 text-sm font-extrabold text-[var(--ace)]">
+              <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" /> {badge}
+            </span>
+          ) : <span />}
+          {affinity !== null && (
+            <span className="shrink-0 rounded-full bg-black/70 px-3 py-1.5 text-sm font-extrabold text-[var(--accent)]">
+              <span className="num">{card.score}%</span> affinità
+            </span>
+          )}
+        </div>
+      )}
+      <div className="absolute inset-x-4 bottom-4 z-[3]">
+        <h2 className="font-hand flex items-center gap-2 text-[2.75rem] leading-none text-white">
+          <span className="min-w-0 truncate">
+            {card.name}
+            {card.age !== null && <span className="font-serif text-3xl font-normal text-white/85">, {card.age}</span>}
+          </span>
+          {card.verified && <BadgeCheck className="h-7 w-7 shrink-0 text-[var(--social)]" aria-label="Giocatore verificato" role="img" />}
+          {card.photoVerified && <ScanFace className="h-7 w-7 shrink-0 text-[var(--accent)]" aria-label="Foto verificata" role="img" />}
+        </h2>
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-base font-bold text-white">
+          {level && (
+            <span className="flex items-center gap-1">
+              <Target className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" /> {level}
+            </span>
+          )}
+          {card.homeCity && (
+            <span className="flex items-center gap-1">
+              <MapPin className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" /> {card.homeCity}
+            </span>
+          )}
+        </p>
+      </div>
+    </div>
   )
 }
 

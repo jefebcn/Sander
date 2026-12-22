@@ -34,7 +34,7 @@ export function FilterablePlayerList({ players, tab }: Props) {
     <>
       {/* Search bar */}
       <div className="relative px-4 pb-3">
-        <Search className="absolute left-7.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted-text)]" />
+        <Search className="absolute left-7.5 top-[calc(50%-0.375rem)] h-4 w-4 -translate-y-1/2 text-[var(--muted-text)]" />
         <input
           type="text"
           value={query}

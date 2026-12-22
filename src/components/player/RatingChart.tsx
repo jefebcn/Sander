@@ -142,7 +142,7 @@ export function RatingChart({ history, currentRating }: RatingChartProps) {
         </div>
         <div className="flex items-center gap-1.5">
           <div className="h-2 w-2 rounded-full bg-[var(--foreground)]" />
-          <span className="text-[0.6rem] text-[var(--muted-text)]">Sessione</span>
+          <span className="text-[0.6rem] text-[var(--muted-text)]">Partita</span>
         </div>
       </div>
     </div>

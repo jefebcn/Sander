@@ -68,3 +68,8 @@ export function countsForProgress(participants: { playerId: string | null }[]): 
 export function isStale(date: Date, now: Date = new Date()): boolean {
   return date.getTime() < now.getTime() - STALE_SESSION_MS
 }
+
+/** From two hours before the start on: time to be at the net, not in the chat. */
+export function startsSoon(date: Date, now: Date = new Date()): boolean {
+  return date.getTime() - now.getTime() < 2 * 60 * 60_000
+}

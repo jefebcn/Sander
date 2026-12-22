@@ -3,6 +3,7 @@ import {
   sessionDateError,
   completeWindowOpen,
   joinWindowOpen,
+  startsSoon,
   completionError,
   countsForProgress,
   isStale,
@@ -27,6 +28,14 @@ describe("joinWindowOpen", () => {
     expect(joinWindowOpen(min(10), now)).toBe(true)
     expect(joinWindowOpen(min(-29), now)).toBe(true)
     expect(joinWindowOpen(min(-31), now)).toBe(false)
+  })
+})
+
+describe("startsSoon", () => {
+  it("is true from two hours before the start", () => {
+    expect(startsSoon(min(121), now)).toBe(false)
+    expect(startsSoon(min(119), now)).toBe(true)
+    expect(startsSoon(min(-10), now)).toBe(true)
   })
 })
 

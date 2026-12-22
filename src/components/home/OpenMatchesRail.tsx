@@ -42,7 +42,7 @@ export function OpenMatchesRail({
   return (
     <section className="flex flex-col gap-3" aria-labelledby="open-title">
       <CrestHeading id="open-title" eyebrow={eyebrow} title={title} action={{ href: "/sessions", label: "Tutte" }} />
-      <div className="rail -mx-4 px-4 pb-1" style={{ scrollPaddingInline: "1rem" }}>
+      <div className="rail -mx-4 px-4 pb-1 [--rail-pad:1rem]">
         {matches.map((m) => {
           const n = daysFromNow(m.date)
           const full = m.spotsLeft <= 0

@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * "Libero oggi": one tap to go to the front of today's decks, in a slot.
- * Lime, the logo's colour, because it means "live, now".
+ * The accent colour (lime, light blue on padel), because it means "live, now".
  */
 export function FreeTodayButton({ initial, className }: { initial: FreeSlot | null; className?: string }) {
   const router = useRouter()
@@ -46,16 +46,17 @@ export function FreeTodayButton({ initial, className }: { initial: FreeSlot | nu
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
+        aria-label={slot ? `Libero · ${freeSlotLabel(slot).toLowerCase()}` : "Sono libero oggi"}
         className={cn(
-          "flex min-h-[2.75rem] items-center gap-1.5 rounded-full px-4 text-sm font-extrabold",
+          "flex min-h-[3.25rem] items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-extrabold",
           slot
-            ? "bg-[var(--lime)] text-black"
-            : "bg-[color-mix(in_srgb,var(--lime)_14%,transparent)] text-[var(--lime)] ring-1 ring-[color-mix(in_srgb,var(--lime)_35%,transparent)]",
+            ? "bg-[var(--accent)] text-black"
+            : "bg-[var(--surface-2)] text-[var(--accent)] ring-1 ring-[var(--accent-line)]",
           className,
         )}
       >
         <Sun className="h-4 w-4" aria-hidden="true" />
-        {slot ? `Libero · ${freeSlotLabel(slot).toLowerCase()}` : "Sono libero oggi"}
+        {slot ? freeSlotLabel(slot) : "Libero?"}
       </button>
       <Sheet
         open={open}
@@ -73,7 +74,7 @@ export function FreeTodayButton({ initial, className }: { initial: FreeSlot | nu
                 onClick={() => choose(s.key)}
                 className={cn(
                   "flex min-h-[3.5rem] w-full items-center justify-center gap-2 rounded-[var(--radius-md)] text-base font-extrabold",
-                  slot === s.key ? "bg-[var(--lime)] text-black" : "bg-[var(--surface-2)] text-white",
+                  slot === s.key ? "bg-[var(--accent)] text-black" : "bg-[var(--surface-2)] text-white",
                 )}
               >
                 {busy === s.key ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : slot === s.key && <Check className="h-5 w-5" aria-hidden="true" />}

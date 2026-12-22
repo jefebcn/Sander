@@ -12,6 +12,8 @@ interface StatPcts {
 }
 
 interface PlayerStatsProps {
+  /** Whose stats these are: the chart legend says it. */
+  name: string
   player: {
     matchesWon: number
     matchesLost: number
@@ -161,7 +163,7 @@ const TYPE_LABELS: Record<string, string> = {
 
 // ─── Main component ──────────────────────────────────────────────────────────
 
-export function PlayerStats({ player, communityAvg, tournamentsByType }: PlayerStatsProps) {
+export function PlayerStats({ name, player, communityAvg, tournamentsByType }: PlayerStatsProps) {
   const totalTournaments = Object.values(tournamentsByType).reduce((a, b) => a + b, 0)
   const maxTypeCount = Math.max(1, ...Object.values(tournamentsByType))
 
@@ -175,9 +177,9 @@ export function PlayerStats({ player, communityAvg, tournamentsByType }: PlayerS
         <div className="grid grid-cols-4 gap-3">
           {[
             { icon: Trophy, label: "Tornei vinti", value: player.tournamentsWon, color: "var(--accent)" },
-            { icon: Target, label: "Win rate", value: `${player.winRatePct}%`, color: "var(--accent)" },
-            { icon: Users, label: "Sessioni", value: player.sessionsPlayed, color: "var(--foreground)" },
-            { icon: TrendingUp, label: "V / S", value: `${player.matchesWon}/${player.matchesLost}`, color: "var(--foreground)" },
+            { icon: Target, label: "Vittorie", value: `${player.winRatePct}%`, color: "var(--accent)" },
+            { icon: Users, label: "Partite", value: player.sessionsPlayed, color: "var(--foreground)" },
+            { icon: TrendingUp, label: "Vinte/perse", value: `${player.matchesWon}/${player.matchesLost}`, color: "var(--foreground)" },
           ].map(({ icon: Icon, label, value, color }) => (
             <div key={label} className="flex flex-col items-center gap-1 text-center">
               <Icon className="h-4 w-4" style={{ color }} />
@@ -192,14 +194,14 @@ export function PlayerStats({ player, communityAvg, tournamentsByType }: PlayerS
       <div className="rounded-2xl bg-[var(--surface-2)] p-4">
         <div className="flex items-center justify-between mb-1">
           <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted-text)]">
-            Distribuzione skill
+            Abilità
           </p>
         </div>
         <RadarChart player={player} community={communityAvg} />
         <div className="flex items-center justify-center gap-4 mt-1">
           <div className="flex items-center gap-1.5">
             <div className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-            <span className="text-xs text-[var(--muted-text)]">Tu</span>
+            <span className="text-xs text-[var(--muted-text)]">{name}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <div className="h-2 w-2 rounded-full bg-white/20" />

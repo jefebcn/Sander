@@ -26,16 +26,16 @@ export function Achievements({ achievements }: { achievements: Achievement[] }) 
             key={a.id}
             className={cn(
               "rounded-2xl p-3 flex flex-col gap-1",
-              a.unlocked ? "bg-[var(--surface-2)]" : "bg-[var(--surface-2)] opacity-50",
+              a.unlocked ? "bg-[var(--surface-2)] ring-1 ring-[var(--accent-line)]" : "bg-[var(--surface-2)]",
             )}
           >
-            <span className={cn("text-2xl leading-none", !a.unlocked && "grayscale")}>
+            <span className={cn("text-2xl leading-none", !a.unlocked && "opacity-60 grayscale")}>
               {a.emoji}
             </span>
             <p
               className={cn(
                 "text-sm font-bold leading-snug mt-1",
-                a.unlocked ? "text-white" : "text-[var(--muted-text)]",
+                a.unlocked ? "text-white" : "text-white/80",
               )}
             >
               {a.name}

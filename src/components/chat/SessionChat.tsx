@@ -8,7 +8,7 @@ import { ConversationView } from "./ConversationView"
 type ThreadData = Awaited<ReturnType<typeof getThread>>
 
 /** Group chat for a session — collapsed to a button until a participant opens it. */
-export function SessionChat({ sessionId }: { sessionId: string }) {
+export function SessionChat({ sessionId, primary = false }: { sessionId: string; /** The main action of the page. */ primary?: boolean }) {
   const [state, setState] = useState<{ threadId: string; initial: ThreadData } | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -36,9 +36,9 @@ export function SessionChat({ sessionId }: { sessionId: string }) {
     <button
       onClick={openChat}
       disabled={loading}
-      className="flex min-h-[3.5rem] w-full items-center justify-center gap-2 rounded-full btn-secondary font-black text-white transition-opacity active:opacity-80 disabled:opacity-60"
+      className={`flex min-h-[3.5rem] w-full items-center justify-center gap-2 rounded-full font-black transition-opacity active:opacity-80 disabled:opacity-60 ${primary ? "bg-[var(--accent)] text-black" : "btn-secondary text-white"}`}
     >
-      <MessageCircle className="h-5 w-5 text-[var(--accent)]" />
+      <MessageCircle className={`h-5 w-5 ${primary ? "" : "text-[var(--accent)]"}`} aria-hidden="true" />
       {loading ? "Apro…" : "Chat della partita"}
     </button>
   )

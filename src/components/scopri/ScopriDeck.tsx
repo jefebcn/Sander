@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react"
 import Link from "next/link"
-import { X, Heart, Crown, Users, MapPin, ChevronRight, RefreshCw, Sparkles } from "lucide-react"
+import { X, Heart, Crown, Users, MapPin, ChevronDown, ChevronRight, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 import { getDeck, skipPlayer } from "@/actions/scopri"
 import { formatWhen } from "@/lib/datetime"
@@ -12,6 +12,8 @@ import type { Sport } from "@/lib/sport"
 import { LikeSheet, type LikeResult } from "./LikeSheet"
 import { MatchOverlay } from "./MatchOverlay"
 import { ExtrasSheet } from "./ExtrasSheet"
+import { Sheet } from "@/components/ui/Sheet"
+import { SportSwitch } from "@/components/layout/SportSwitch"
 import { FreeTodayButton } from "./FreeTodayButton"
 import { ReportSheet } from "./ReportSheet"
 import type { FreeSlot } from "@/lib/scopri/reliability"
@@ -47,6 +49,8 @@ export function ScopriDeck({
   me,
   pickId,
   sport = "BEACH",
+  pick,
+  nearby,
 }: {
   initialCards: ScopriCard[]
   initialAllowance: Allowance
@@ -59,11 +63,15 @@ export function ScopriDeck({
   pickId?: string
   /** Which deck this is: padel cards show the padel level, not beach role and rating. */
   sport?: Sport
+  /** Today's pick once you've swiped it, and pairs/games around you: in the «Oggi su Scopri» sheet. */
+  pick?: React.ReactNode
+  nearby?: React.ReactNode
 }) {
   const [items, setItems] = useState<Item[]>(() => weave(initialCards, games))
   const [allowance, setAllowance] = useState(initialAllowance)
   const [target, setTarget] = useState<LikeTarget | null>(null)
   const [match, setMatch] = useState<{ name: string; photo: string | null; threadId: string } | null>(null)
+  const [today, setToday] = useState(false)
   const [extras, setExtras] = useState(false)
   const [report, setReport] = useState(false)
   const [drag, setDrag] = useState(0)
@@ -71,7 +79,6 @@ export function ScopriDeck({
   const [loading, setLoading] = useState(false)
   const seen = useRef(new Set(initialCards.map((c) => c.id)))
   const start = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null)
-  const topRef = useRef<HTMLDivElement>(null)
 
   const current = items[0]
 
@@ -97,7 +104,7 @@ export function ScopriDeck({
       refill(items.slice(1).filter((i) => i.kind === "player").length)
       setLeaving(null)
       setDrag(0)
-      topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+      window.scrollTo({ top: 0, behavior: "smooth" })
     }, 220)
   }
 
@@ -151,42 +158,32 @@ export function ScopriDeck({
   const likesLeft = allowance.likes.total
 
   return (
-    <div ref={topRef} className="scroll-mt-24">
-      {/* Allowance strip */}
+    <div>
+      {/* One row, then the player: everything that isn't the person in front of
+          you (likes left, how it works, pairs nearby) is behind the heart. */}
       <div className="mb-3 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setExtras(true)}
-          className="flex min-h-[2.75rem] items-center gap-3 rounded-full bg-[var(--surface-2)] px-4 text-sm font-bold text-white"
-          aria-label={`${allowance.likes.unlimited ? "Like illimitati" : `${likesLeft} like`} e ${allowance.aces} Ace rimasti. Prendi extra.`}
-        >
-          {/* Words next to the icons: a bare "♡ 8 👑 1" meant nothing to a newcomer. */}
-          <span className="flex items-center gap-1">
-            <Heart className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" /> {allowance.likes.unlimited ? "∞" : likesLeft} like
-          </span>
-          <span className="flex items-center gap-1">
-            <Crown className="h-4 w-4 text-[var(--ace)]" aria-hidden="true" /> {allowance.aces} Ace
-          </span>
-        </button>
-        <FreeTodayButton initial={myFree} />
+        <SportSwitch sport={sport} compact />
+        <div className="flex items-center gap-2">
+          <FreeTodayButton initial={myFree} />
+          <button
+            type="button"
+            onClick={() => setToday(true)}
+            aria-haspopup="dialog"
+            aria-label={`Oggi su Scopri: ${allowance.likes.unlimited ? "like illimitati" : `${likesLeft} like`} e ${allowance.aces} Ace rimasti, e come funziona`}
+            className="flex min-h-[3.25rem] items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-4 text-sm font-extrabold text-white ring-1 ring-white/10"
+          >
+            <Heart className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+            {allowance.likes.unlimited ? "∞" : likesLeft}
+            <ChevronDown className="h-4 w-4 text-white/70" aria-hidden="true" />
+          </button>
+        </div>
       </div>
-      {current?.kind === "player" && (
-        <p className="-mt-1 mb-3 text-sm text-[var(--muted-text)]">
-          Tocca <Heart className="inline h-3.5 w-3.5 align-[-2px] text-[var(--accent)]" aria-hidden="true" /> su una foto o una risposta e scrivi due parole: diventano il primo messaggio. <X className="inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" /> per passare.
-        </p>
-      )}
 
       {!current ? (
-        <EmptyDeck loading={loading} />
+        <EmptyDeck loading={loading} nearby={nearby} />
       ) : current.kind === "game" ? (
         <GameCard game={current.game} onSkip={() => next("left")} />
       ) : (
-        <>
-        {current.card.id === pickId && (
-          <p className="eyebrow mb-2 flex items-center gap-1 text-[var(--ace)]">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Il più compatibile di oggi
-          </p>
-        )}
         <div
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -210,9 +207,10 @@ export function ScopriDeck({
             sport={sport}
             onLike={(t) => setTarget(t)}
             onReport={() => setReport(true)}
+            cover
+            badge={current.card.id === pickId ? "Il più compatibile di oggi" : undefined}
           />
         </div>
-        </>
       )}
 
       {/* Floating pass / like */}
@@ -250,6 +248,35 @@ export function ScopriDeck({
           onAllowance={setAllowance}
         />
       )}
+      <Sheet open={today} onOpenChange={setToday} title="Oggi su Scopri">
+        <div className="grid grid-cols-2 gap-2 text-center">
+          <p className="rounded-[var(--radius-md)] bg-[var(--surface-2)] p-4">
+            <span className="flex items-center justify-center gap-2 text-3xl font-extrabold text-white">
+              <Heart className="h-6 w-6 text-[var(--accent)]" aria-hidden="true" /> {allowance.likes.unlimited ? "∞" : likesLeft}
+            </span>
+            <span className="mt-1 block text-base text-[var(--muted-text)]">like rimasti</span>
+          </p>
+          <p className="rounded-[var(--radius-md)] bg-[var(--surface-2)] p-4">
+            <span className="flex items-center justify-center gap-2 text-3xl font-extrabold text-white">
+              <Crown className="h-6 w-6 text-[var(--ace)]" aria-hidden="true" /> {allowance.aces}
+            </span>
+            <span className="mt-1 block text-base text-[var(--muted-text)]">Ace rimasti</span>
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => { setToday(false); setExtras(true) }}
+          className="mt-2 flex min-h-[3.5rem] w-full items-center justify-center text-base font-bold text-[var(--accent)]"
+        >
+          Prendi extra
+        </button>
+        <p className="mt-2 text-base text-white/85">
+          Qui trovi il <strong className="text-white">{sport === "PADEL" ? "compagno per il doppio" : "compagno per il 2v2"}</strong>, o gli avversari.
+          Tocca <Heart className="inline h-4 w-4 align-[-2px] text-[var(--accent)]" aria-hidden="true" /> su una foto o una risposta e scrivi due parole: diventano il primo messaggio.
+          Con <X className="inline h-4 w-4 align-[-2px]" aria-hidden="true" /> passi al prossimo.
+        </p>
+        {(pick || nearby) && <div className="mt-5 flex flex-col gap-3">{pick}{nearby}</div>}
+      </Sheet>
       <ExtrasSheet open={extras} onOpenChange={setExtras} onBought={setAllowance} />
       {current?.kind === "player" && (
         <ReportSheet open={report} onOpenChange={setReport} playerId={current.card.id} name={current.card.name} onDone={() => next("left")} />
@@ -300,8 +327,9 @@ function GameCard({ game, onSkip }: { game: GroupGame; onSkip: () => void }) {
   )
 }
 
-function EmptyDeck({ loading }: { loading: boolean }) {
+function EmptyDeck({ loading, nearby }: { loading: boolean; nearby?: React.ReactNode }) {
   return (
+    <>
     <div className="flex flex-col items-center gap-3 rounded-[var(--radius-lg)] bg-[var(--surface-2)] px-6 py-12 text-center">
       <RefreshCw className={cn("h-8 w-8 text-[var(--accent)]", loading && "animate-spin")} aria-hidden="true" />
       <p className="font-hand text-[1.9rem] text-white">{loading ? "Cerco altri giocatori…" : "Per oggi hai visto tutti"}</p>
@@ -315,5 +343,7 @@ function EmptyDeck({ loading }: { loading: boolean }) {
         Invita i tuoi compagni su Scopri
       </Link>
     </div>
+    {nearby && <div className="mt-4">{nearby}</div>}
+    </>
   )
 }
