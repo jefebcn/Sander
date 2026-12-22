@@ -489,6 +489,30 @@ body[data-bg="beach"] {
 .page-back    { animation: pageBack var(--dur-base) var(--ease-out) backwards; }
 .page-tab     { animation: pageTab var(--dur-base) var(--ease-out) backwards; }
 
+/* Page transitions: the native engine (see PageWrapper). The classes above are
+   its fallback. Old and new page are snapshots here, so transform is safe: it
+   never touches the real page or its fixed children. The old page leaves
+   faster than the new one arrives, so the two texts don't read on top of each
+   other. html[data-nav] says which way we are going. */
+@keyframes vtOut { to { opacity: 0; transform: translate3d(var(--vt-out, 0), 0, 0); } }
+@keyframes vtIn  { from { opacity: 0; transform: translate3d(var(--vt-in, 0), 0, 0); } }
+html[data-nav="forward"] { --vt-in: 2.5rem;  --vt-out: -1.25rem; }
+html[data-nav="back"]    { --vt-in: -2.5rem; --vt-out: 1.25rem; }
+::view-transition { pointer-events: none; } /* taps still reach the page */
+::view-transition-old(.page) { animation: vtOut 90ms ease-out both; }
+::view-transition-new(.page) { animation: vtIn var(--dur-base) var(--ease-out) 50ms both; }
+/* The area photo dissolves into the next one; within an area it stays put. */
+::view-transition-old(.photo), ::view-transition-new(.photo) { animation-duration: var(--dur-base); }
+/* The bar and the toasts don't belong to the page: they stay on top, still. */
+.vt-nav { view-transition-name: app-nav; }
+[data-sonner-toaster] { view-transition-name: app-toasts; }
+::view-transition-group(app-nav), ::view-transition-group(app-toasts) { animation: none; z-index: 10; }
+::view-transition-old(app-nav), ::view-transition-old(app-toasts) { display: none; }
+::view-transition-new(app-nav), ::view-transition-new(app-toasts) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
 /* Entrance used by home sections — staggered with --i (0,1,2…). */
 @keyframes riseIn {
   from { opacity: 0; transform: translate3d(0, 14px, 0); }

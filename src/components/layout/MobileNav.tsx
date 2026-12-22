@@ -115,7 +115,7 @@ export function MobileNav() {
           the same bar is shown, centred under the phone-width app column. */}
       <nav
         className={cn(
-          "fixed inset-x-0 bottom-0 z-30 mx-auto border-t border-[var(--border)] bg-[color-mix(in_srgb,var(--background)_94%,transparent)] md:max-w-[560px] md:rounded-t-2xl md:border-x",
+          "vt-nav fixed inset-x-0 bottom-0 z-30 mx-auto border-t border-[var(--border)] bg-[color-mix(in_srgb,var(--background)_94%,transparent)] md:max-w-[560px] md:rounded-t-2xl md:border-x",
           // Admin on a computer has its own side menu.
           pathname.startsWith("/admin") && "lg:hidden",
         )}

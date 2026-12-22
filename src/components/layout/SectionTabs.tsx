@@ -5,7 +5,8 @@ import { toneOf, type Tone } from "@/components/ui/Card"
 /**
  * Segmented switch between sibling pages of one area (Partite ↔ Tornei,
  * Giocatori ↔ Settimana ↔ Stagione ↔ Bagni). Real links, so back/forward and
- * sharing keep working.
+ * sharing keep working. The siblings load in the background, like the bottom
+ * bar's tabs, so switching is instant.
  */
 export function SectionTabs({
   items,
@@ -29,6 +30,7 @@ export function SectionTabs({
             <Link
               key={it.id}
               href={it.href}
+              prefetch={true}
               aria-current={on ? "page" : undefined}
               className={cn(
                 "flex min-h-[2.75rem] items-center justify-center whitespace-nowrap rounded-full font-extrabold transition-colors duration-200",

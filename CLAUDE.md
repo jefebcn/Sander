@@ -65,6 +65,7 @@ const mutation = useMutation({
 - **Touch targets**: Minimum `min-h-[3.5rem]` (56px) for any interactive element.
 - **Font sizes**: Minimum `text-base` for body content; `text-lg`+ for scores/headings.
 - **CSS variables**: Use `var(--accent)`, `var(--surface-1)`, etc. from `globals.css` — do NOT hardcode hex colours.
+- **Page motion**: native View Transitions via React `<ViewTransition>` (`PageWrapper`, `lib/navDirection.ts`, «Page transitions» in `globals.css`); no animation libraries. No full-page skeletons.
 - **Outdoor contrast**: Prefer white text on dark surfaces. Amber `var(--accent)` for primary CTAs.
 
 ## Database
