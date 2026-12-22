@@ -74,10 +74,14 @@ export function ScopriDeck({
   const [today, setToday] = useState(false)
   const [extras, setExtras] = useState(false)
   const [report, setReport] = useState(false)
-  const [drag, setDrag] = useState(0)
   const [leaving, setLeaving] = useState<"left" | "right" | null>(null)
   const [loading, setLoading] = useState(false)
   const seen = useRef(new Set(initialCards.map((c) => c.id)))
+  // The drag moves the card directly: re-rendering the whole profile on every
+  // finger movement couldn't keep up on phones.
+  const cardRef = useRef<HTMLDivElement>(null)
+  const drag = useRef(0)
+  const frame = useRef(0)
   const start = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null)
 
   const current = items[0]
@@ -97,13 +101,28 @@ export function ScopriDeck({
       .finally(() => setLoading(false))
   }
 
+  function setDrag(dx: number) {
+    drag.current = dx
+    cancelAnimationFrame(frame.current)
+    frame.current = requestAnimationFrame(() => {
+      const el = cardRef.current
+      if (!el) return
+      el.style.transition = dx ? "none" : ""
+      el.style.transform = dx ? `translate3d(${dx}px,0,0) rotate(${dx / 22}deg)` : ""
+      const like = el.querySelector<HTMLElement>("[data-stamp=like]")
+      const skip = el.querySelector<HTMLElement>("[data-stamp=skip]")
+      if (like) like.style.opacity = String(dx > 40 ? Math.min(1, dx / COMMIT) : 0)
+      if (skip) skip.style.opacity = String(dx < -40 ? Math.min(1, -dx / COMMIT) : 0)
+    })
+  }
+
   function next(direction: "left" | "right") {
+    setDrag(0)
     setLeaving(direction)
     window.setTimeout(() => {
       setItems((prev) => prev.slice(1))
       refill(items.slice(1).filter((i) => i.kind === "player").length)
       setLeaving(null)
-      setDrag(0)
       window.scrollTo({ top: 0, behavior: "smooth" })
     }, 220)
   }
@@ -144,11 +163,12 @@ export function ScopriDeck({
     const s = start.current
     start.current = null
     if (!s?.horizontal || current?.kind !== "player") return setDrag(0)
-    if (drag > COMMIT) {
+    const dx = drag.current
+    if (dx > COMMIT) {
       setDrag(0)
       const first = current.card.photos[0]
       setTarget(first ? { kind: "PHOTO", id: first.id, url: first.url } : { kind: "PROFILE" })
-    } else if (drag < -COMMIT) {
+    } else if (dx < -COMMIT) {
       pass()
     } else {
       setDrag(0)
@@ -185,22 +205,20 @@ export function ScopriDeck({
         <GameCard game={current.game} onSkip={() => next("left")} />
       ) : (
         <div
+          key={current.card.id}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
-          className={cn("relative touch-pan-y select-none", leaving && "transition-transform duration-200 ease-out")}
-          style={{
-            transform: leaving
-              ? `translateX(${leaving === "right" ? 120 : -120}%) rotate(${leaving === "right" ? 12 : -12}deg)`
-              : drag
-                ? `translateX(${drag}px) rotate(${drag / 22}deg)`
-                : undefined,
-            transition: !leaving && !drag ? "transform 200ms var(--ease-out)" : undefined,
-          }}
+          className={cn(
+            "touch-pan-y select-none transition-transform duration-200 ease-out",
+            leaving === "right" && "translate-x-[120%] rotate-12",
+            leaving === "left" && "-translate-x-[120%] -rotate-12",
+          )}
         >
-          <Stamp show={drag > 40} text="GIOCHIAMO" side="left" color="var(--accent)" opacity={Math.min(1, drag / COMMIT)} />
-          <Stamp show={drag < -40} text="PASSO" side="right" color="var(--muted-text)" opacity={Math.min(1, -drag / COMMIT)} />
+          <div ref={cardRef} className="relative transition-transform duration-200 ease-out">
+          <Stamp name="like" text="GIOCHIAMO" side="left" color="var(--accent)" />
+          <Stamp name="skip" text="PASSO" side="right" color="var(--muted-text)" />
           <ProfileCard
             card={current.card}
             fit={me && sport === "BEACH" ? pairFit(me, current.card) : null}
@@ -210,6 +228,7 @@ export function ScopriDeck({
             cover
             badge={current.card.id === pickId ? "Il più compatibile di oggi" : undefined}
           />
+          </div>
         </div>
       )}
 
@@ -286,16 +305,17 @@ export function ScopriDeck({
   )
 }
 
-function Stamp({ show, text, side, color, opacity }: { show: boolean; text: string; side: "left" | "right"; color: string; opacity: number }) {
-  if (!show) return null
+/** Hidden until the drag shows it (see setDrag). */
+function Stamp({ name, text, side, color }: { name: "like" | "skip"; text: string; side: "left" | "right"; color: string }) {
   return (
     <span
       aria-hidden="true"
+      data-stamp={name}
       className={cn(
         "pointer-events-none absolute top-24 z-10 rounded-xl border-4 px-3 py-1 font-display text-4xl font-extrabold",
         side === "left" ? "left-4 -rotate-12" : "right-4 rotate-12",
       )}
-      style={{ color, borderColor: color, opacity }}
+      style={{ color, borderColor: color, opacity: 0 }}
     >
       {text}
     </span>

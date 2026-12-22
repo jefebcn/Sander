@@ -33,7 +33,7 @@ export function QuickActionsSheet({ open, onOpenChange }: { open: boolean; onOpe
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fade-in fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm" />
+        <RadixDialog.Overlay className="fade-in fixed inset-0 z-[60] bg-black/80" />
         <RadixDialog.Content
           className="sheet-up fixed inset-x-0 bottom-0 z-[61] mx-auto max-w-lg rounded-t-[1.75rem] border-t border-[var(--border)] bg-[var(--surface-1)] px-4 pt-3 outline-none"
           style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.25rem)" }}

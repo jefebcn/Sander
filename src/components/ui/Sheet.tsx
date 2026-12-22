@@ -26,7 +26,7 @@ export function Sheet({
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fade-in fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm" />
+        <RadixDialog.Overlay className="fade-in fixed inset-0 z-[60] bg-black/80" />
         <RadixDialog.Content
           className={cn(
             "sheet-up fixed inset-x-0 bottom-0 z-[61] mx-auto max-h-[92dvh] max-w-lg overflow-y-auto rounded-t-[1.75rem] border-t border-[var(--border)] bg-[var(--surface-1)] px-4 pt-3 outline-none",

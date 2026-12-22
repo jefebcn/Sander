@@ -1,7 +1,6 @@
 "use client"
 
-/// <reference types="react/canary" />
-import { useSyncExternalStore, ViewTransition } from "react"
+import { useSyncExternalStore } from "react"
 import { usePathname } from "next/navigation"
 import { SPORT_EVENT, sportFromCookieString, type Sport } from "@/lib/sport"
 
@@ -48,11 +47,9 @@ export function PagePhoto() {
   if (NO_PHOTO.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null
   const photo = photoFor(pathname, sport)
   return (
-    <ViewTransition key={photo} enter="photo" exit="photo" default="none">
     <div aria-hidden="true" className="page-photo pointer-events-none absolute inset-x-0 top-0 z-0 mx-auto md:max-w-[560px]">
       {/* eslint-disable-next-line @next/next/no-img-element -- decorative, already sized and compressed */}
-      <img src={`/bg/${photo}.webp`} alt="" decoding="async" fetchPriority="high" className="page-photo__img" />
+      <img key={photo} src={`/bg/${photo}.webp`} alt="" decoding="async" fetchPriority="high" className="page-photo__img" />
     </div>
-    </ViewTransition>
   )
 }

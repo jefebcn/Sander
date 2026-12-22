@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useQuery } from "@tanstack/react-query"
 import { Home, Volleyball, Trophy, User, HeartHandshake, Building2 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useWhenIdle } from "@/lib/useWhenIdle"
 import { useHaptic } from "@/lib/useHaptic"
 import { getScopriBadge } from "@/actions/scopri"
 import { PROFILE_MODE_EVENT, profileModeFromCookieString } from "@/lib/profileMode"
@@ -41,6 +42,7 @@ const readClubMode = () => profileModeFromCookieString(document.cookie) !== null
 
 export function MobileNav() {
   const pathname = usePathname()
+  const idle = useWhenIdle()
   const haptic = useHaptic()
   // Optimistic path — updates immediately on tap for instant active-state feedback
   // The tapped tab lights up at once; it's dropped as soon as the path changes
@@ -81,7 +83,7 @@ export function MobileNav() {
       <Link
         key={href}
         href={href}
-        prefetch={true}
+        prefetch={idle}
         onClick={(e) => {
           if (active && displayPath === href) { e.preventDefault(); return }
           haptic("light")
@@ -115,7 +117,7 @@ export function MobileNav() {
           the same bar is shown, centred under the phone-width app column. */}
       <nav
         className={cn(
-          "vt-nav fixed inset-x-0 bottom-0 z-30 mx-auto border-t border-[var(--border)] bg-[color-mix(in_srgb,var(--background)_94%,transparent)] md:max-w-[560px] md:rounded-t-2xl md:border-x",
+          "fixed inset-x-0 bottom-0 z-30 mx-auto border-t border-[var(--border)] bg-[color-mix(in_srgb,var(--background)_94%,transparent)] md:max-w-[560px] md:rounded-t-2xl md:border-x",
           // Admin on a computer has its own side menu.
           pathname.startsWith("/admin") && "lg:hidden",
         )}
@@ -131,7 +133,7 @@ export function MobileNav() {
           <div className="flex flex-1 justify-center">
             <Link
               href={SCOPRI_PATH}
-              prefetch={true}
+              prefetch={idle}
               onClick={() => { haptic("success"); setOptimisticPath(SCOPRI_PATH) }}
               aria-label={badge > 0 ? `Scopri: trova con chi giocare, ${badge} novità` : "Scopri: trova con chi giocare"}
               aria-current={displayPath.startsWith(SCOPRI_PATH) ? "page" : undefined}
