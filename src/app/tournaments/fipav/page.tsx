@@ -134,7 +134,8 @@ export default async function FipavCalendarPage({ searchParams }: { searchParams
       ) : (
         <div className="tone-compete space-y-5 px-4">
           {[...byDay.entries()].map(([k, list]) => (
-            <section key={k} aria-label={formatDayShort(list[0].startDate)}>
+            // Days off screen are skipped by the browser until you scroll to them.
+            <section key={k} aria-label={formatDayShort(list[0].startDate)} className="[contain-intrinsic-size:auto_24rem] [content-visibility:auto]">
               <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--tone)]">
                 {formatDayShort(list[0].startDate)} · {relativeDay(list[0].startDate)} · {list.length} {list.length === 1 ? "torneo" : "tornei"}
               </h2>

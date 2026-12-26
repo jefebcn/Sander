@@ -18,7 +18,7 @@ export function ScopriNav({ active, likes = 0, waiting = 0 }: { active: Tab; lik
     { id: "profilo", href: "/scopri/profilo", label: "Profilo", icon: <UserRound className="h-5 w-5" aria-hidden="true" /> },
   ]
   return (
-    <header className="relative mb-4 pb-2 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] [text-shadow:0_2px_14px_rgb(0_0_0/0.45)]">
+    <header className="relative mb-3 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] [text-shadow:0_2px_14px_rgb(0_0_0/0.45)]">
       <div className="flex items-center justify-between">
         <h1 className="font-hand text-[2.9rem] leading-none text-white">
           {active === "scopri" ? "Scopri" : active === "like" ? "Ti vogliono" : active === "match" ? "Match" : active === "coppie" ? "Coppie 2v2" : "Il tuo profilo"}

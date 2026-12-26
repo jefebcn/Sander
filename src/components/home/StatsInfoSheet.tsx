@@ -16,10 +16,10 @@ const ITEMS = [
   },
   {
     label: "ORG. — Organizzate",
-    description: "Quante sessioni di gioco hai creato e organizzato per gli altri.",
+    description: "Quante partite hai creato e organizzato per gli altri.",
   },
   {
-    label: "WIN RATE — Tasso vittorie",
+    label: "VITTORIE — Percentuale",
     description:
       "La barra mostra la percentuale di vittorie sul totale. Tutto rosso = poche vittorie, tutto verde = vinci spesso. La percentuale e il conteggio vinte/giocate sono sempre visibili.",
   },
@@ -31,7 +31,7 @@ const ITEMS = [
   {
     label: "LIVELLO & XP",
     description:
-      "Guadagni XP giocando partite, organizzando sessioni e partecipando ai tornei. Ogni 100 XP sali di livello e sblocchi un nuovo titolo.",
+      "Guadagni XP giocando partite, organizzandone e partecipando ai tornei. Ogni 100 XP sali di livello e sblocchi un nuovo titolo.",
   },
 ]
 

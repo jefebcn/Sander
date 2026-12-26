@@ -223,8 +223,8 @@ export default function StatsGuidePage() {
           abbr="PLA"
           fullName="Partite Giocate"
           color="var(--accent)"
-          description="Il numero totale di sessioni di beach volley a cui hai partecipato su Sander."
-          howUpdated="Aumenta automaticamente ogni volta che partecipi a una sessione completata."
+          description="Il numero totale di partite a cui hai partecipato su Sander."
+          howUpdated="Aumenta automaticamente ogni volta che una partita a cui partecipi si chiude."
         />
 
         <SimpleStatCard
@@ -233,7 +233,7 @@ export default function StatsGuidePage() {
           fullName="Media Voti"
           color="var(--accent)"
           description='La media dei voti che hai ricevuto dagli altri giocatori, su scala da 1.0 a 10.0. "—" significa che non hai ancora ricevuto voti.'
-          howUpdated="I giocatori ti votano Super (10), Top (7) o Flop (3) dopo ogni sessione. La media è calcolata su tutti i voti ricevuti nel tempo."
+          howUpdated="I giocatori ti votano Super (10), Top (7) o Flop (3) dopo ogni partita. La media è calcolata su tutti i voti ricevuti nel tempo."
         />
 
         <SimpleStatCard
@@ -241,8 +241,8 @@ export default function StatsGuidePage() {
           abbr="MotM"
           fullName="Man of the Match"
           color="#facc15"
-          description="Quante volte sei stato eletto MVP della partita dai tuoi compagni. È il riconoscimento più alto che puoi ricevere in una sessione."
-          howUpdated="Assegnato automaticamente al termine di una sessione a chi riceve il maggior numero di voti Super."
+          description="Quante volte sei stato eletto MVP della partita dai tuoi compagni. È il riconoscimento più alto che puoi ricevere in una partita."
+          howUpdated="Assegnato automaticamente al termine di una partita a chi riceve il maggior numero di voti Super."
         />
 
         <SimpleStatCard
@@ -250,8 +250,8 @@ export default function StatsGuidePage() {
           abbr="ORG"
           fullName="Organizzate"
           color="var(--accent)"
-          description="Il numero di sessioni di beach volley che hai creato e organizzato per la community."
-          howUpdated="Aumenta ogni volta che organizzi una sessione che viene poi completata."
+          description="Il numero di partite che hai creato e organizzato per la community."
+          howUpdated="Aumenta ogni volta che si chiude una partita organizzata da te."
         />
 
         {/* Section: Streak */}

@@ -30,8 +30,8 @@ export function NextMatchCard({ match }: { match: NextMatch }) {
       className="pressable tone-play relative block overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-2)] p-5 shadow-[var(--shadow-card)]"
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="eyebrow text-[var(--accent)]">{started ? "La tua partita è in corso" : "La tua prossima partita"}</p>
-        <Pill tone="play" live={soon}>{started ? "Adesso" : relativeDay(match.date)}</Pill>
+        <p className="eyebrow text-[var(--accent)]">{started ? "Partita in corso" : "Prossima partita"}</p>
+        <Pill tone="play" live={soon} className="shrink-0 whitespace-nowrap">{started ? "Adesso" : relativeDay(match.date)}</Pill>
       </div>
       <div className="mt-3 flex items-end gap-4">
         <div>

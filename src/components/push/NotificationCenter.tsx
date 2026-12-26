@@ -78,7 +78,7 @@ export function NotificationCenter({ open, onClose }: NotificationCenterProps) {
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm"
+        className="fixed inset-0 z-[60] bg-black/80"
         onClick={onClose}
         aria-hidden="true"
       />

@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
  * Beach volley ↔ Padel. The choice is saved in a cookie and the page is
  * re-rendered on the server, so Partite and Scopri show only that sport.
  */
-export function SportSwitch({ sport, className }: { sport: Sport; className?: string }) {
+export function SportSwitch({ sport, className, compact = false }: { sport: Sport; className?: string; /** Short labels, as wide as its words (one row with other buttons). */ compact?: boolean }) {
   const router = useRouter()
   const haptic = useHaptic()
   const [pending, start] = useTransition()
@@ -32,8 +32,8 @@ export function SportSwitch({ sport, className }: { sport: Sport; className?: st
   }
 
   return (
-    <div role="radiogroup" aria-label="Sport" className={cn("px-4", className)}>
-      <div className="rail rounded-full bg-[var(--surface-2)] p-1 ring-1 ring-white/10">
+    <div role="radiogroup" aria-label="Sport" className={cn(!compact && "px-4", className)}>
+      <div className={cn("rail rounded-full bg-[var(--surface-2)] p-1 ring-1 ring-white/10", compact && "!gap-0")}>
         {SPORTS.map((s) => {
           const on = s === sport
           return (
@@ -45,12 +45,13 @@ export function SportSwitch({ sport, className }: { sport: Sport; className?: st
               disabled={pending}
               onClick={() => pick(s)}
               className={cn(
-                "flex min-h-[2.75rem] flex-1 items-center justify-center whitespace-nowrap rounded-full px-3 text-sm font-extrabold transition-colors duration-200",
+                "flex min-h-[2.75rem] flex-1 items-center justify-center whitespace-nowrap rounded-full text-sm font-extrabold transition-colors duration-200",
+                compact ? "px-3.5" : "px-3",
                 on ? "sel-on" : "text-white/75 active:text-white",
                 pending && !on && "opacity-60",
               )}
             >
-              {SPORT_LABEL[s]}
+              {compact && s === "BEACH" ? "Beach" : SPORT_LABEL[s]}
             </button>
           )
         })}

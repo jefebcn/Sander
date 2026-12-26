@@ -80,14 +80,39 @@ export function AfterMatchRecap({
   recap,
   cardData,
   primary,
+  compact = false,
 }: {
   recap: FreshRecap
   cardData: PlayerCardData
   /** Lime share button; off when another card above already holds the main action. */
   primary: boolean
+  /** One row: something more urgent (the next match, a missing result) is on screen. */
+  compact?: boolean
 }) {
   const won = recap.outcome === "win"
   const delta = recap.delta
+  if (compact) {
+    return (
+      <Link
+        href={`/sessions/${recap.id}`}
+        className="pressable flex min-h-[4.5rem] items-center gap-3 rounded-[var(--radius-lg)] bg-[var(--surface-2)] p-4 ring-1 ring-[var(--crest-hair)]"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold text-[var(--muted-text)]">La tua ultima partita · {formatWhen(recap.date)}</span>
+          <span className="block truncate text-base font-extrabold text-white">
+            <span className={cn(won && "text-[var(--accent)]")}>{recap.outcome ? OUTCOME[recap.outcome] : "Partita chiusa"}</span>
+            {recap.score && <span className="num"> {recap.score}</span>}
+          </span>
+        </span>
+        {delta !== null && delta !== 0 && (
+          <span className={cn("shrink-0 text-base font-extrabold", delta > 0 ? "text-[var(--success)]" : "text-white")}>
+            {delta > 0 ? "+" : "−"}{Math.abs(delta)} punti
+          </span>
+        )}
+        <ChevronRight className="h-5 w-5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+      </Link>
+    )
+  }
   return (
     <section aria-labelledby="recap-title">
       <Crest innerClassName="p-5">

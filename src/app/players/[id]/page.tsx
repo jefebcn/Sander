@@ -161,6 +161,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
 
         {/* ── Advanced stats ──────────────────────────────────── */}
         <PlayerStats
+          name={player.firstName ?? player.name.split(" ")[0]}
           player={{ ...player, tournamentsWon }}
           communityAvg={advancedStats.communityAvg}
           tournamentsByType={advancedStats.tournamentsByType}

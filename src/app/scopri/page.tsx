@@ -152,31 +152,6 @@ export default async function ScopriPage() {
   return (
     <div className={cn("px-4 pb-10", padel && "sport-padel")}>
       <ScopriNav active="scopri" likes={likes.length} waiting={waiting.length} />
-      <SportSwitch sport={sport} className="pb-4" />
-      <p className="-mt-1 text-base text-white/80 [text-shadow:0_2px_12px_rgb(0_0_0/0.5)]">
-        {padel ? (
-          <>
-            Il padel si gioca in coppia: qui trovi il <strong className="text-white">compagno per il doppio</strong>, o gli avversari.
-          </>
-        ) : (
-          <>
-            Beach volley si gioca in due: qui trovi il <strong className="text-white">compagno per il 2v2</strong>, o gli avversari.
-          </>
-        )}
-      </p>
-      {padel ? <div className="mb-4" /> : <PlayNearbyStrip nearby={nearby} />}
-      {/* Not swiped yet: the pick opens the deck, to swipe like the others (Alex, 28/11/2026). */}
-      {pick?.seen && (
-        <div className="mb-5">
-          <DailyPickCard
-            card={pick.card}
-            seen={pick.seen}
-            allowance={left}
-            myPhoto={myPhoto}
-            me={{ role: me.preferredRole, side: me.discoverProfile?.side ?? null }}
-          />
-        </div>
-      )}
       <ScopriDeck
         key={sport}
         sport={sport}
@@ -187,6 +162,19 @@ export default async function ScopriPage() {
         myPhoto={myPhoto}
         myFree={freeToday(me.discoverProfile?.freeDay, me.discoverProfile?.freeSlot, now)}
         me={{ role: me.preferredRole, side: me.discoverProfile?.side ?? null }}
+        // Not swiped yet: the pick opens the deck, to swipe like the others (Alex, 28/11/2026).
+        pick={
+          pick?.seen ? (
+            <DailyPickCard
+              card={pick.card}
+              seen={pick.seen}
+              allowance={left}
+              myPhoto={myPhoto}
+              me={{ role: me.preferredRole, side: me.discoverProfile?.side ?? null }}
+            />
+          ) : undefined
+        }
+        nearby={nearby ? <PlayNearbyStrip nearby={nearby} /> : undefined}
       />
       <ScopriWelcome />
     </div>
@@ -197,26 +185,25 @@ export default async function ScopriPage() {
  * What a like turns into around you: pairs to challenge and games that miss a
  * pair. A match is half a 2v2, and this shows the other half is already here.
  */
-function PlayNearbyStrip({ nearby }: { nearby: PlayNearby | null }) {
-  if (!nearby) return <div className="mb-4" />
+function PlayNearbyStrip({ nearby }: { nearby: PlayNearby }) {
   const { city, pairs, pairGames } = nearby
   if (pairs === 0 && pairGames === 0) {
     return (
-      <p className="mb-4 mt-1 text-sm text-white/70">
+      <p className="text-base text-white/80">
         A {city} siete i primi: col vostro match aprite voi la prima partita, gli avversari arrivano.
       </p>
     )
   }
   return (
-    <div className="mb-4 mt-2 flex flex-wrap gap-2" aria-label={`Oggi a ${city}`}>
+    <div className="flex flex-wrap gap-2" aria-label={`Oggi a ${city}`}>
       {pairs > 0 && (
-        <Link href="/scopri/coppie" className="pressable flex min-h-[2.75rem] items-center gap-1.5 rounded-full bg-[var(--surface-3)] px-3.5 text-sm font-bold text-white ring-1 ring-white/15">
+        <Link href="/scopri/coppie" className="pressable flex min-h-[3.5rem] items-center gap-1.5 rounded-full bg-[var(--surface-3)] px-4 text-base font-bold text-white ring-1 ring-white/15">
           <Users className="h-4 w-4 text-[var(--social)]" aria-hidden="true" />
           {pairs === 1 ? "1 coppia cerca avversari" : `${pairs} coppie cercano avversari`}
         </Link>
       )}
       {pairGames > 0 && (
-        <Link href="/sessions" className="pressable flex min-h-[2.75rem] items-center gap-1.5 rounded-full bg-[var(--surface-3)] px-3.5 text-sm font-bold text-white ring-1 ring-white/15">
+        <Link href="/sessions" className="pressable flex min-h-[3.5rem] items-center gap-1.5 rounded-full bg-[var(--surface-3)] px-4 text-base font-bold text-white ring-1 ring-white/15">
           <Volleyball className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
           {pairGames === 1 ? "1 partita cerca una coppia" : `${pairGames} partite cercano una coppia`}
         </Link>

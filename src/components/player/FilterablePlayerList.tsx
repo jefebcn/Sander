@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useDeferredValue, useMemo, useState } from "react"
 import Link from "next/link"
 import { Users, Medal, Search, X } from "lucide-react"
 import { SanderCardMini } from "@/components/player/SanderCardMini"
@@ -8,33 +8,44 @@ import { ProvisionalBadge, ProvisionalSectionHeading } from "@/components/player
 import { splitLeaderboard, ratedGames } from "@/lib/rankingEligibility"
 import type { PublicPlayer as Player } from "@/lib/publicPlayer"
 import { resizedPhoto } from "@/lib/photo"
+import { ProgressiveList } from "@/components/ui/ProgressiveList"
 
 interface Props {
   players: Player[]
   tab: "ranking" | "lista"
 }
 
+const byRating = (a: Player, b: Player) => b.glickoRating - a.glickoRating
+
 export function FilterablePlayerList({ players, tab }: Props) {
   const [query, setQuery] = useState("")
 
-  const filtered = query
-    ? players.filter((p) =>
-        p.name.toLowerCase().includes(query.toLowerCase()) ||
-        (p.firstName?.toLowerCase().includes(query.toLowerCase())) ||
-        (p.lastName?.toLowerCase().includes(query.toLowerCase()))
-      )
-    : players
+  // The field answers at once, the list follows when the phone has time.
+  const search = useDeferredValue(query).trim().toLowerCase()
+
+  const filtered = useMemo(
+    () =>
+      search
+        ? players.filter((p) => [p.name, p.firstName, p.lastName].some((n) => n?.toLowerCase().includes(search)))
+        : players,
+    [players, search],
+  )
 
   // Ranking: one shared rule (lib/rankingEligibility) — no games, no place;
   // under 5 games, listed after the established players as "in valutazione".
-  const board = splitLeaderboard(filtered, ratedGames, (a, b) => b.glickoRating - a.glickoRating)
+  const board = useMemo(() => splitLeaderboard(filtered, ratedGames, byRating), [filtered])
+  // Places come from the whole board: a search must not turn its first result into number one.
+  const places = useMemo(
+    () => new Map(splitLeaderboard(players, ratedGames, byRating).established.map((p, i) => [p.id, i + 1])),
+    [players],
+  )
   const ranked = tab === "ranking" ? [...board.established, ...board.provisional] : filtered
 
   return (
     <>
       {/* Search bar */}
       <div className="relative px-4 pb-3">
-        <Search className="absolute left-7.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted-text)]" />
+        <Search className="absolute left-7.5 top-[calc(50%-0.375rem)] h-4 w-4 -translate-y-1/2 text-[var(--muted-text)]" />
         <input
           type="text"
           value={query}
@@ -87,22 +98,22 @@ export function FilterablePlayerList({ players, tab }: Props) {
           </div>
         ) : tab === "ranking" ? (
           <>
-            {board.established.map((player, index) => (
-              <RankRow key={player.id} player={player} pos={index + 1} />
-            ))}
+            <ProgressiveList id={`rank:${search}`} items={board.established}>
+              {(player) => <RankRow key={player.id} player={player} pos={places.get(player.id) ?? null} />}
+            </ProgressiveList>
             {board.provisional.length > 0 && (
               <>
                 <ProvisionalSectionHeading className={board.established.length > 0 ? "pt-4 pb-1" : "pb-1"} />
-                {board.provisional.map((player) => (
-                  <RankRow key={player.id} player={player} pos={null} />
-                ))}
+                <ProgressiveList id={`provisional:${search}`} items={board.provisional}>
+                  {(player) => <RankRow key={player.id} player={player} pos={null} />}
+                </ProgressiveList>
               </>
             )}
           </>
         ) : (
-          ranked.map((player) => (
-            <SanderCardMini key={player.id} player={player} />
-          ))
+          <ProgressiveList id={`all:${search}`} items={ranked}>
+            {(player) => <SanderCardMini key={player.id} player={player} />}
+          </ProgressiveList>
         )}
       </div>
     </>
@@ -151,6 +162,8 @@ function RankRow({ player, pos }: { player: Player; pos: number | null }) {
           <img
             src={resizedPhoto(player.avatarUrl, "thumb")}
             alt={player.name}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full rounded-full object-cover"
           />
         ) : (

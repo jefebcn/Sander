@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { Calendar, Plus } from "lucide-react"
 import { SessionCard } from "@/components/session/SessionCard"
+import { ProgressiveList } from "@/components/ui/ProgressiveList"
 import { cn } from "@/lib/utils"
 import { Gabbo } from "@/components/ui/Gabbo"
 import type { Sport } from "@/lib/sport"
@@ -86,9 +87,9 @@ export function FilterableSessionList({ sessions, isLoggedIn = false, recentPlay
               </p>
             </div>
             <div className="space-y-2">
-              {upcoming.map((s) => (
-                <SessionCard key={s.id} session={s} />
-              ))}
+              <ProgressiveList id={`upcoming:${sport}`} items={upcoming} step={15}>
+                {(s) => <SessionCard key={s.id} session={s} />}
+              </ProgressiveList>
             </div>
           </section>
         )}
@@ -99,9 +100,9 @@ export function FilterableSessionList({ sessions, isLoggedIn = false, recentPlay
               Da chiudere
             </p>
             <div className="space-y-2">
-              {open.map((s) => (
-                <SessionCard key={s.id} session={s} />
-              ))}
+              <ProgressiveList id={`open:${sport}`} items={open} step={15}>
+                {(s) => <SessionCard key={s.id} session={s} />}
+              </ProgressiveList>
             </div>
           </section>
         )}
@@ -112,9 +113,9 @@ export function FilterableSessionList({ sessions, isLoggedIn = false, recentPlay
               Recenti
             </p>
             <div className="space-y-2">
-              {completed.map((s) => (
-                <SessionCard key={s.id} session={s} />
-              ))}
+              <ProgressiveList id={`completed:${sport}`} items={completed} step={15}>
+                {(s) => <SessionCard key={s.id} session={s} />}
+              </ProgressiveList>
             </div>
           </section>
         )}

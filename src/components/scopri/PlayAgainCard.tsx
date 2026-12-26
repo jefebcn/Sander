@@ -10,7 +10,7 @@ import type { PlayAgainAsk } from "@/lib/scopri/playAgainServer"
 import { resizedPhoto } from "@/lib/photo"
 
 /**
- * "Rigiocheresti con…?" — one tap per person after a match. Private: nobody
+ * "Rigiocheresti con…?" — one person at a time, one tap each, after a match. Private: nobody
  * sees who voted what; the share of "sì" shows up on Scopri cards.
  */
 export function PlayAgainCard({ ask }: { ask: PlayAgainAsk }) {
@@ -36,10 +36,15 @@ export function PlayAgainCard({ ask }: { ask: PlayAgainAsk }) {
       <p className="eyebrow flex items-center gap-1 text-[var(--social)]">
         <Repeat className="h-3.5 w-3.5" aria-hidden="true" /> {ask.title} · {formatWhen(ask.date)}
       </p>
-      <h2 id="again-title" className="font-hand mt-1 text-[1.9rem] text-white">Rigiocheresti con…</h2>
+      <div className="mt-1 flex items-baseline justify-between gap-3">
+        <h2 id="again-title" className="font-hand text-[1.9rem] text-white">Rigiocheresti con…</h2>
+        {ask.people.length > 1 && (
+          <span className="shrink-0 text-sm font-bold text-[var(--muted-text)]">{ask.people.length - left.length + 1} di {ask.people.length}</span>
+        )}
+      </div>
       <p className="text-sm text-[var(--muted-text)]">Resta tra te e SANDER: serve a proporti i compagni giusti.</p>
       <ul className="mt-3 flex flex-col gap-2">
-        {left.map((p) => (
+        {left.slice(0, 1).map((p) => (
           <li key={p.id} className="flex items-center gap-3 rounded-[var(--radius-md)] bg-black/20 p-2">
             <span className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-[var(--surface-4)]">
               {p.photo && <img src={resizedPhoto(p.photo, "thumb")} alt="" className="h-full w-full object-cover" />}

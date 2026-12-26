@@ -1,4 +1,4 @@
-import Link from "next/link"
+import { IdleLink } from "./IdleLink"
 import { cn } from "@/lib/utils"
 import { toneOf, type Tone } from "@/components/ui/Card"
 
@@ -27,10 +27,9 @@ export function SectionTabs({
         {items.map((it) => {
           const on = it.id === active
           return (
-            <Link
+            <IdleLink
               key={it.id}
               href={it.href}
-              prefetch={true}
               aria-current={on ? "page" : undefined}
               className={cn(
                 "flex min-h-[2.75rem] items-center justify-center whitespace-nowrap rounded-full font-extrabold transition-colors duration-200",
@@ -40,7 +39,7 @@ export function SectionTabs({
               )}
             >
               {it.label}
-            </Link>
+            </IdleLink>
           )
         })}
       </div>

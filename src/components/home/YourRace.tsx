@@ -1,8 +1,9 @@
 import Link from "next/link"
-import { Crown, ChevronRight, Flame, Waves } from "lucide-react"
+import { Crown, Flame, Star, Waves, type LucideIcon } from "lucide-react"
 import type { CityPreview, CityRank } from "@/lib/home"
 import type { WeeklyStreak } from "@/lib/weeklyStreak"
-import { CrestBadge, CrestHeading } from "./Crest"
+import { CrestHeading } from "./Crest"
+import { StatsInfoSheet } from "./StatsInfoSheet"
 
 export interface DivisionStatus {
   name: string
@@ -12,135 +13,122 @@ export interface DivisionStatus {
   progress: number
 }
 
+export interface LevelStatus {
+  level: number
+  title: string
+  /** 0–100 through the current level. */
+  pct: number
+  matchesToNext: number
+}
+
 /**
- * "Perché dovrei tornarci?" — three things that move every week: your place
- * in your comune, your division, and your run of weeks on the sand.
+ * "Perché dovrei tornarci?": the four things that move when you play, in one
+ * block of four tiles. One number and one next step each, nothing to read.
  */
 export function YourRace({
   city,
   division,
   streak,
+  level,
 }: {
   city: { rank: CityRank | null; preview: CityPreview | null }
   division: DivisionStatus
   streak: WeeklyStreak
+  level: LevelStatus
 }) {
   return (
     <section className="tone-compete flex flex-col gap-3" aria-labelledby="race-title">
-      <CrestHeading id="race-title" eyebrow="Ogni settimana si muove" title="La tua corsa" />
-      {/* No overflow-hidden: it would clip the keyboard focus ring of the rows. */}
-      <div className="divide-y divide-[var(--crest-hair)] rounded-[var(--radius-lg)] bg-[var(--surface-2)] ring-1 ring-[var(--crest-hair)]">
-        <CityRow rank={city.rank} preview={city.preview} />
-
-        <Row
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <CrestHeading id="race-title" eyebrow="Si muove quando giochi" title="La tua corsa" />
+        </div>
+        <StatsInfoSheet />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Tile href="/bagni" icon={Crown} {...cityTile(city.rank, city.preview)} />
+        <Tile
           href="/stagione"
-          badge={<Waves className="h-6 w-6 text-[var(--tone)]" aria-hidden="true" />}
-          eyebrow={`Divisione ${division.name}`}
-          title={
-            division.next && division.pointsToNext !== null
-              ? `${division.pointsToNext} punti per salire in ${division.next}`
-              : "Sei in cima: difendi la Leggenda"
-          }
-        >
-          <span className="mt-2 block h-2 overflow-hidden rounded-full bg-[var(--surface-4)]" aria-hidden="true">
-            <span className="xp-bar-fill block h-full rounded-full bg-[var(--tone)]" style={{ width: `${Math.max(4, division.progress)}%` }} />
-          </span>
-        </Row>
-
-        <Row
+          icon={Waves}
+          label="Divisione"
+          value={division.name}
+          next={division.next && division.pointsToNext !== null ? `${division.pointsToNext} punti a ${division.next}` : "Sei in cima"}
+          pct={division.progress}
+        />
+        <Tile
           href="/sessions"
-          badge={<Flame className="h-6 w-6 text-[var(--tone)]" aria-hidden="true" />}
-          eyebrow="Serie settimanale"
-          title={
-            streak.weeks === 0
-              ? "Inizia una serie questa settimana"
-              : `${streak.weeks} ${streak.weeks === 1 ? "settimana" : "settimane"} di fila in campo`
-          }
-          text={
-            streak.weeks === 0
-              ? "Una partita a settimana e la serie cresce."
-              : streak.playedThisWeek
-                ? "Questa settimana ci sei. Torna la prossima per allungarla."
-                : "Gioca entro domenica o la serie si azzera."
-          }
+          icon={Flame}
+          label="Serie"
+          value={streak.weeks === 0 ? "Da iniziare" : `${streak.weeks} ${streak.weeks === 1 ? "settimana" : "settimane"}`}
+          next={streak.weeks === 0 ? "Una partita a settimana" : streak.playedThisWeek ? "Questa settimana ci sei" : "Gioca entro domenica"}
+        />
+        <Tile
+          href="/level-info"
+          icon={Star}
+          label={level.title}
+          value={`Livello ${level.level}`}
+          next={`${level.matchesToNext} ${level.matchesToNext === 1 ? "partita" : "partite"} al ${level.level + 1}`}
+          pct={level.pct}
         />
       </div>
     </section>
   )
 }
 
-function CityRow({ rank, preview }: { rank: CityRank | null; preview: CityPreview | null }) {
+function cityTile(rank: CityRank | null, preview: CityPreview | null): { label: string; value: string; next: string } {
   if (rank) {
-    return (
-      <Row
-        href="/bagni"
-        badge={<CrestBadge className="h-12 w-11 text-xl">{rank.rank}°</CrestBadge>}
-        eyebrow={`Classifica di ${rank.city}`}
-        title={
-          rank.rank === 1
-            ? "Sei il Re del comune. Difendi il trono."
-            : rank.rank <= 3
-              ? "Sei sul podio. Il trono è a un passo."
-              : `${rank.winsToPodium} ${rank.winsToPodium === 1 ? "vittoria" : "vittorie"} e sei sul podio`
-        }
-        text={
-          rank.king && rank.rank !== 1
-            ? `Re attuale: ${rank.king} · ${rank.total} in classifica`
-            : `${rank.total} in classifica`
-        }
-      />
-    )
+    return {
+      label: rank.city,
+      value: `${rank.rank}° su ${rank.total}`,
+      next:
+        rank.rank === 1
+          ? "Sei il Re: difendi il trono"
+          : rank.rank <= 3
+            ? "Sei sul podio"
+            : `${rank.winsToPodium} ${rank.winsToPodium === 1 ? "vittoria" : "vittorie"} al podio`,
+    }
   }
   if (preview) {
-    return (
-      <Row
-        href="/bagni"
-        badge={<Crown className="h-6 w-6 text-[var(--tone)]" aria-hidden="true" />}
-        eyebrow={`Il tuo comune · ${preview.city}`}
-        title={preview.king ? `Il Re è ${preview.king}` : "Il trono è libero"}
-        text={`${preview.players} ${preview.players === 1 ? "giocatore" : "giocatori"} in classifica. Gioca una partita col punteggio e ci sei anche tu.`}
-      />
-    )
+    return {
+      label: preview.city,
+      value: preview.king ? "C'è un Re" : "Trono libero",
+      next: preview.king ? `È ${preview.king}` : "Gioca e prendilo",
+    }
   }
-  return (
-    <Row
-      href="/bagni"
-      badge={<Crown className="h-6 w-6 text-[var(--tone)]" aria-hidden="true" />}
-      eyebrow="Re dei Bagni"
-      title="Conquista il tuo comune"
-      text="Ogni vittoria ti fa salire nella classifica del comune e del bagno."
-    />
-  )
+  return { label: "Il tuo comune", value: "Re dei Bagni", next: "Vinci e conquistalo" }
 }
 
-function Row({
+function Tile({
   href,
-  badge,
-  eyebrow,
-  title,
-  text,
-  children,
+  icon: Icon,
+  label,
+  value,
+  next,
+  pct,
 }: {
   href: string
-  badge: React.ReactNode
-  eyebrow: string
-  title: string
-  text?: string
-  children?: React.ReactNode
+  icon: LucideIcon
+  label: string
+  value: string
+  next: string
+  /** Shows a progress bar. */
+  pct?: number
 }) {
   return (
     <Link
       href={href}
-      className="pressable flex min-h-[4.5rem] items-center gap-4 p-4 first:rounded-t-[var(--radius-lg)] last:rounded-b-[var(--radius-lg)] active:bg-[var(--surface-3)]"
+      className="pressable relative flex min-h-[7rem] min-w-0 flex-col overflow-hidden rounded-[var(--radius-md)] bg-[var(--surface-2)] p-3.5 ring-1 ring-[var(--crest-hair)] active:bg-[var(--surface-3)]"
     >
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center">{badge}</span>
-      <span className="min-w-0 flex-1">
-        <span className="eyebrow block text-[var(--muted-text)]">{eyebrow}</span>
-        <span className="block text-base font-extrabold leading-snug text-white">{title}</span>
-        {text && <span className="block text-base leading-snug text-[var(--muted-text)]">{text}</span>}
-        {children}
+      <span className="flex items-center gap-1.5 text-sm font-bold text-[var(--muted-text)]">
+        <Icon className="h-4 w-4 shrink-0 text-[var(--tone)]" aria-hidden="true" />
+        <span className="truncate">{label}</span>
       </span>
-      <ChevronRight className="h-5 w-5 shrink-0 text-[var(--tone)]" aria-hidden="true" />
+      <span className="mt-1 truncate text-lg font-extrabold text-white">{value}</span>
+      <span className="mt-auto line-clamp-2 text-sm leading-snug text-white/80">{next}</span>
+      {pct !== undefined && (
+        <span className="absolute inset-x-0 bottom-0 h-1 bg-[var(--surface-4)]" aria-hidden="true">
+          <span className="xp-bar-fill block h-full bg-[var(--tone)]" style={{ width: `${Math.max(4, pct)}%` }} />
+        </span>
+      )}
     </Link>
   )
 }

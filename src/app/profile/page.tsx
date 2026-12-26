@@ -671,7 +671,7 @@ export default async function ProfilePage({ searchParams }: Props) {
           {playerSessions.length === 0 ? (
             <div className="flex flex-col items-center gap-3 pt-12 text-center">
               <Gabbo pose="attesa" size={120} />
-              <p className="text-[var(--muted-text)]">Nessuna sessione ancora</p>
+              <p className="text-[var(--muted-text)]">Nessuna partita ancora</p>
               <Link
                 href="/sessions"
                 className="flex min-h-[3.5rem] items-center rounded-xl bg-[var(--accent)] px-6 text-base font-black text-black"
@@ -716,7 +716,7 @@ export default async function ProfilePage({ searchParams }: Props) {
         <div className="px-4 space-y-2">
           {organizedSessions.length === 0 ? (
             <div className="flex flex-col items-center gap-3 pt-16 text-center">
-              <p className="text-[var(--muted-text)]">Non hai ancora organizzato sessioni</p>
+              <p className="text-[var(--muted-text)]">Non hai ancora organizzato partite</p>
               <Link
                 href="/sessions/new"
                 className="flex min-h-[3.5rem] items-center rounded-xl bg-[var(--accent)] px-6 text-base font-black text-black"

@@ -1,10 +1,8 @@
 export const dynamic = "force-dynamic"
 
 import { AutoRefresh } from "@/components/layout/AutoRefresh"
-import Link from "next/link"
 import { redirect } from "next/navigation"
 import { unstable_cache } from "next/cache"
-import { TrendingUp, Waves, Activity, Medal, Trophy } from "lucide-react"
 import { getCurrentPlayer, getCurrentSession } from "@/lib/getCurrentPlayer"
 import { db } from "@/lib/db"
 import { LANDING_TAG } from "@/lib/cacheTags"
@@ -22,7 +20,7 @@ import { MessagesBell } from "@/components/chat/MessagesBell"
 import { homeShop, ShopBell, ShopFeaturedCard } from "@/components/shop/ShopEntry"
 import { ReviewNudge } from "@/components/app/StoreReview"
 import { ClientOnlyHomeWidgets } from "@/components/home/ClientOnlyHomeWidgets"
-import { CrestHeading, CrestWordmark } from "@/components/home/Crest"
+import { CrestWordmark } from "@/components/home/Crest"
 import { PlayerCrest } from "@/components/home/PlayerCrest"
 import { UnscoredMatch, AfterMatchRecap } from "@/components/home/AfterMatch"
 import { NextMatchCard, type NextMatch } from "@/components/home/NextMatchCard"
@@ -129,7 +127,7 @@ export default async function Home() {
   const shopP = homeShop().catch(() => ({ open: false, featured: null }))
   const [
     fullPlayer, recs, nextMatchRow, tournament, unreadCount, unreadMessages, invited, cityRank,
-    recentTournament, unscored, recap, streak,
+    unscored, recap, streak,
   ] = await Promise.all([
       db.player.findUnique({
         where: { id: player.id },
@@ -158,15 +156,6 @@ export default async function Home() {
       // Counted once the friend has played a first match (and the reward is paid).
       db.user.count({ where: { invitedByPlayerId: player.id, inviteRewardedAt: { not: null } } }),
       getMyCityRank(player.id, player.homeCity, boards),
-      db.tournament.findFirst({
-        where: { status: "COMPLETED" },
-        orderBy: { updatedAt: "desc" },
-        select: {
-          id: true,
-          name: true,
-          standings: { orderBy: { rank: "asc" }, take: 1, select: { player: { select: { name: true } } } },
-        },
-      }),
       // Extras: a failure here costs a card, never the whole home. Closing a
       // match counts it for everyone in it, so with no games played there is
       // no recap or streak to look up.
@@ -230,7 +219,7 @@ export default async function Home() {
   const rise = () => ({ className: "rise-in", style: { "--i": section++ } as React.CSSProperties })
 
   const nothingNow = !unscored && !recap && !nextMatch
-  // Three matches in: the home leads with the race, not the onboarding.
+  // Three matches in: the home leads with who and where to play, not the onboarding.
   const regular = fullPlayer.sessionsPlayed >= 3
   // "Segna" goes where a score actually gets saved: the match waiting for its
   // result, or the live board of the one being played; else a practice board.
@@ -265,29 +254,21 @@ export default async function Home() {
             firstName,
             initials,
             avatarUrl: fullPlayer.avatarUrl,
-            title: getMilestoneTitle(fullPlayer.level),
             level: fullPlayer.level,
             xpPct: xpCurrent,
-            matchesToLevel: Math.max(1, Math.ceil((100 - xpCurrent) / 10)),
             isNew,
             sessions: fullPlayer.sessionsPlayed,
             winPct,
             rating: Math.round(glicko),
-            division: { name: division.name, color: division.color, next: getNextDivision(glicko)?.name ?? null, pointsToNext: pointsToNext(glicko) },
             insight: isNew ? null : recs.performanceInsight?.label ?? null,
           }}
         />
       </div>
 
-      {/* ── Now: right after a match, then the next one ────────────────── */}
+      {/* ── Now: a result to write, the next match, then the last one ──── */}
       {unscored && (
         <div {...rise()}>
           <UnscoredMatch match={unscored} />
-        </div>
-      )}
-      {recap && (
-        <div {...rise()}>
-          <AfterMatchRecap recap={recap} cardData={playerToCardData(fullPlayer)} primary={!unscored} />
         </div>
       )}
       {nextMatch && (
@@ -295,12 +276,11 @@ export default async function Home() {
           <NextMatchCard match={nextMatch} />
         </div>
       )}
-      {playAgain && (
+      {recap && (
         <div {...rise()}>
-          <PlayAgainCard ask={playAgain} />
+          <AfterMatchRecap recap={recap} cardData={playerToCardData(fullPlayer)} primary={!unscored} compact={!!nextMatch || !!unscored} />
         </div>
       )}
-
       {/* ── The four things you open the app to do ─────────────────────── */}
       <div {...rise()}>
         {regular && nothingNow ? (
@@ -309,6 +289,11 @@ export default async function Home() {
           <QuickStart score={score} />
         )}
       </div>
+      {playAgain && (
+        <div {...rise()}>
+          <PlayAgainCard ask={playAgain} />
+        </div>
+      )}
       {shop.featured && (
         <div {...rise()}>
           <ShopFeaturedCard p={shop.featured} />
@@ -327,6 +312,12 @@ export default async function Home() {
               progress: divisionProgress(glicko),
             }}
             streak={streak}
+            level={{
+              level: fullPlayer.level,
+              title: getMilestoneTitle(fullPlayer.level),
+              pct: xpCurrent,
+              matchesToNext: Math.max(1, Math.ceil((100 - xpCurrent) / 10)),
+            }}
           />
         )
         const scopriCard = scopri && !scopri.minor ? <ScopriHomeCard {...scopri} city={player.homeCity} /> : null
@@ -334,15 +325,15 @@ export default async function Home() {
         const padelCard = sport === "BEACH" ? <PadelHomeCard /> : null
         const rail = (eyebrow?: string) =>
           openMatches.length > 0 ? <OpenMatchesRail matches={openMatches} title={railTitle} eyebrow={eyebrow} /> : null
-        // Someone who already plays wants their race and the next game first;
+        // Someone who already plays wants people and games first, then their race;
         // a newcomer wants the first steps and a reason to start.
         const blocks: { key: string; node: React.ReactNode }[] = regular
           ? [
-              { key: "race", node: race },
               { key: "scopri", node: scopriCard },
-              { key: "padel", node: padelCard },
               { key: "rail", node: rail() },
+              { key: "race", node: race },
               { key: "tournament", node: tournament ? <TournamentSpotlight t={tournament} /> : null },
+              { key: "padel", node: padelCard },
             ]
           : [
               { key: "steps", node: showFirstSteps ? <FirstSteps steps={firstSteps} /> : null },
@@ -362,33 +353,6 @@ export default async function Home() {
             </div>
           ))
       })()}
-
-      {/* ── Esplora: one compact row instead of four big tiles ─────────── */}
-      <section {...rise()} aria-labelledby="discover-title">
-        <div className="tone-compete flex flex-col gap-3">
-          <CrestHeading id="discover-title" eyebrow="Classifiche" title="Esplora" />
-          <div className="rail -mx-4 flex gap-2 overflow-x-auto px-4">
-            {[
-              { href: "/settimana", icon: TrendingUp, label: "La settimana" },
-              { href: "/stagione", icon: Waves, label: "Stagione" },
-              { href: "/players?tab=podio", icon: Medal, label: "Podio del mese" },
-              { href: "/feed", icon: Activity, label: "Feed" },
-              ...(recentTournament && recentTournament.standings[0]
-                ? [{ href: `/tournaments/${recentTournament.id}`, icon: Trophy, label: recentTournament.name }]
-                : []),
-            ].map((d) => (
-              <Link
-                key={d.href}
-                href={d.href}
-                className="pressable flex min-h-[3.5rem] shrink-0 items-center gap-2 rounded-full px-4 text-base font-bold text-white ring-1 ring-inset ring-white/20"
-              >
-                <d.icon className="h-5 w-5" aria-hidden="true" />
-                <span className="max-w-[12rem] truncate">{d.label}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {regular && !(showFirstSteps && invited === 0) && (
         <div {...rise()}>

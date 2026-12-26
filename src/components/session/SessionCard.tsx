@@ -10,6 +10,10 @@ const FORMAT_LABEL: Record<string, string> = {
   FOUR_VS_FOUR: "4 vs 4",
 }
 
+// Built once: creating a formatter per card is slow when there are many.
+const TIME = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })
+const DAY = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "short" })
+
 interface SessionCardProps {
   session: {
     id: string
@@ -44,8 +48,8 @@ export function SessionCard({ session }: SessionCardProps) {
         : null
 
   const dateObj = new Date(session.date)
-  const timeStr = dateObj.toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })
-  const dateStr = dateObj.toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "short" })
+  const timeStr = TIME.format(dateObj)
+  const dateStr = DAY.format(dateObj)
   // Still OPEN/FULL but the date has passed: it is not joinable, it is waiting
   // to be closed. The badge must not keep advertising it as open.
   const isExpired = dateObj <= new Date()

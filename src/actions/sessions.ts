@@ -810,7 +810,7 @@ export async function addPlayerToSession(sessionId: string, playerId: string) {
 
   // Notify the added player
   safeNotifyPlayer(playerId, {
-    title: "Sei stato aggiunto a una sessione!",
+    title: "Sei stato aggiunto a una partita!",
     body: `${session.title} — ${session.location}`,
     url: `/sessions/${sessionId}`,
   })

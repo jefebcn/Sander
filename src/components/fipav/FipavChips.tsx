@@ -10,7 +10,7 @@ export function FipavChips({
   items: { key: string; label: string; href: string; on: boolean; count?: number }[]
 }) {
   return (
-    <div role="group" aria-label={label} className="rail gap-2 px-4">
+    <div role="group" aria-label={label} className="rail gap-2 px-4 [--rail-pad:1rem]">
       {items.map((it) => (
         <Link
           key={it.key}

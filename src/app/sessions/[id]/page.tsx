@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic"
 import type { Metadata } from "next"
 import { pendingPlayAgain } from "@/lib/scopri/playAgainServer"
 import { PlayAgainCard } from "@/components/scopri/PlayAgainCard"
-import { MapPin, Calendar, Euro, FileText, Coins, RefreshCw, Gauge, Pencil } from "lucide-react"
+import { MapPin, Calendar, Euro, FileText, Coins, Gauge, Pencil } from "lucide-react"
 import Link from "next/link"
 import { getSession, getWaitlistInfo } from "@/actions/sessions"
 import { getCurrentPlayer, getCurrentSession } from "@/lib/getCurrentPlayer"
@@ -26,7 +26,7 @@ import { ratingDeltaFor } from "@/lib/matchRecap"
 import { startingRating, type StartLevel } from "@/lib/startLevel"
 import { getCityLeaderboards } from "@/actions/territories"
 import { parseCity } from "@/lib/cities"
-import { joinWindowOpen } from "@/lib/sessionRules"
+import { joinWindowOpen, startsSoon } from "@/lib/sessionRules"
 import { notFound } from "next/navigation"
 import { ScoreConfirmBanner } from "@/components/session/ScoreConfirmBanner"
 import { autoConfirmAt, scoreConfirmers, scoreState } from "@/lib/scoreConfirm"
@@ -122,6 +122,8 @@ export default async function SessionPage({
     : false
 
   const isOrganizer = currentPlayer?.id === session.organizerId
+  // Around the start the scoreboard is the main button; before that, the chat.
+  const nearStart = startsSoon(session.date)
 
   const waitlist = await getWaitlistInfo(session.id)
 
@@ -326,6 +328,14 @@ export default async function SessionPage({
           </Link>
         )}
 
+        {/* Group chat (participants only), above the line-up: it's what players
+            open most before a match, and the main thing left to do once it's full. */}
+        {isParticipant && (
+          <div id="chat" className="scroll-mt-4">
+            <SessionChat sessionId={session.id} primary={session.status === "FULL" && !nearStart} />
+          </div>
+        )}
+
         {/* Participants + actions */}
         <ParticipantList
           session={{
@@ -351,24 +361,21 @@ export default async function SessionPage({
           />
         )}
 
-        {/* Group chat — coordinate this game (participants only). Right under
-            the line-up: it's what players open most before a match. */}
-        {isParticipant && (
-          <div id="chat" className="scroll-mt-4">
-            <SessionChat sessionId={session.id} />
-          </div>
-        )}
-
         {/* Share + QR — below the join action on purpose: sharing is what the
             organiser does, while someone arriving from a link wants "Unisciti"
             first, not three share buttons before it. */}
         {(session.status === "OPEN" || session.status === "FULL") && (
           <div className="space-y-2">
-            <p className="eyebrow text-[var(--muted-text)]">Porta qualcuno a giocare</p>
-            <WhatsAppShareButton
-              path={sharePath}
-              text={`Ci stai? "${session.title}" a ${session.location} — entra su SANDER 🏐`}
-            />
+            {/* No free place left: sharing stays, the big "bring someone" goes. */}
+            {session.status === "OPEN" && (
+              <>
+                <p className="eyebrow text-[var(--muted-text)]">Porta qualcuno a giocare</p>
+                <WhatsAppShareButton
+                  path={sharePath}
+                  text={`Ci stai? "${session.title}" a ${session.location} — entra su SANDER 🏐`}
+                />
+              </>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <ShareButton
                 path={sharePath}
@@ -391,10 +398,9 @@ export default async function SessionPage({
           session.participants.some((p) => p.team === 1) && (
             <Link
               href={`/segna?session=${session.id}`}
-              className="flex min-h-[3.5rem] w-full items-center justify-center gap-2 rounded-full font-black text-black text-base transition-opacity active:opacity-80"
-              style={{ background: "var(--accent)" }}
+              className={`flex min-h-[3.5rem] w-full items-center justify-center gap-2 rounded-full font-black text-base transition-opacity active:opacity-80 ${nearStart ? "bg-[var(--accent)] text-black" : "btn-secondary text-white"}`}
             >
-              <Gauge className="h-5 w-5" />
+              <Gauge className="h-5 w-5" aria-hidden="true" />
               Segna dal vivo
             </Link>
           )}
@@ -424,20 +430,8 @@ export default async function SessionPage({
           </>
         )}
 
-        {/* Ricrea sessione + Rematch CTA for completed sessions */}
-        {session.status === "COMPLETED" && isParticipant && (
-          <div className="space-y-2">
-            <Link
-              href={`/sessions/new?from=${session.id}`}
-              className="flex min-h-[3.5rem] w-full items-center justify-center gap-2 rounded-2xl font-bold text-base transition-opacity active:opacity-80"
-              style={{ background: "var(--surface-2)", color: "var(--muted-text)" }}
-            >
-              <RefreshCw className="h-5 w-5" />
-              Ricrea sessione
-            </Link>
-            <RematchButton sessionId={session.id} />
-          </div>
-        )}
+        {/* One way to play it again. */}
+        {session.status === "COMPLETED" && isParticipant && <RematchButton sessionId={session.id} />}
 
       </div>
     </div>
