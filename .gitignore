@@ -52,3 +52,6 @@ next-env.d.ts
 e2e-failure*.png
 next.log
 scripts/content-grid/tiktok/.frames/
+
+# Test faces copied for the kit screens (docs/RICETTE.md)
+/public/demo-faces/

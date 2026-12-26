@@ -16,6 +16,7 @@ Kit che legge i dati veri di SANDER, disegna post e storie con le schermate dell
 | `fresh.mjs` | mai niente di uguale: sceglie solo varianti non ancora usate |
 | `fipav/` | lettore del calendario FIPAV (`fipav.mjs`, `cli.mjs`) e `feed.mjs`, che lo aggiunge ai dati del giro |
 | `screens/` | schermate vere dell'app (dati di prova, nessuna persona reale) |
+| `screens-seed.mjs`, `screens-shot.mjs` | rifanno le schermate da un'app locale con dati di prova e date attuali (RICETTE) |
 | `fonts/`, `assets/` | font di SANDER (Bricolage Grotesque, Figtree, Gochi Hand; Inter per le storie), icona dell'app, `assets/faces/` (facce di prova dell'app, mai persone vere) |
 
 ## Fonte dati
